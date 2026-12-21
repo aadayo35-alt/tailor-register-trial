@@ -45,5 +45,5 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Ustad-Paral-Fogi-APK
+          name: Tailor-Register-APK
           path: android/app/build/outputs/apk/release/app-release.apk
