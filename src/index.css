@@ -1,0 +1,567 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  scroll-behavior: smooth;
+}
+
+html,
+body {
+  background-color: #f1f5f9;
+  color: #0f172a;
+  overscroll-behavior-y: none;
+}
+
+.app-container {
+  max-width: 480px;
+  margin: 0 auto;
+  min-height: 100vh;
+  background: #f8fafc;
+  padding-bottom: 88px;
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.06);
+  overflow-x: hidden;
+}
+
+.header {
+  background: linear-gradient(135deg, #065f46, #047857);
+  color: #ffffff;
+  padding: 18px 16px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  box-shadow: 0 2px 10px rgba(4, 120, 87, 0.18);
+}
+
+.header h1 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.header p {
+  font-size: 0.8rem;
+  opacity: 0.9;
+  margin-top: 2px;
+}
+
+.content {
+  padding: 16px;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.stat-card {
+  background: #ffffff;
+  padding: 12px 8px;
+  border-radius: 12px;
+  text-align: center;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  cursor: pointer;
+}
+
+.stat-card h3 {
+  font-size: 1.35rem;
+  color: #047857;
+  font-weight: 800;
+}
+
+.stat-card span {
+  font-size: 0.72rem;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.search-box {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  font-size: 0.95rem;
+  margin-bottom: 14px;
+  background: #ffffff;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.search-box:focus {
+  border-color: #047857;
+  box-shadow: 0 0 0 3px rgba(4, 120, 87, 0.12);
+}
+
+.card {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+
+.customer-name {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.customer-meta {
+  font-size: 0.82rem;
+  color: #475569;
+  margin-top: 2px;
+}
+
+.badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.badge-pending {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.badge-ready {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.measure-preview {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  background: #f8fafc;
+  padding: 10px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  color: #334155;
+  margin: 10px 0;
+}
+
+.btn-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.btn {
+  flex: 1;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  position: relative;
+  transition: transform 0.14s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.btn:active,
+.nav-btn:active {
+  transform: scale(0.96);
+}
+
+.filter-btn {
+  background: #e2e8f0;
+  color: #334155;
+  padding: 8px 6px;
+  overflow: hidden;
+}
+
+.filter-btn.active {
+  background: transparent;
+  color: #ffffff;
+}
+
+.filter-pill-bg {
+  position: absolute;
+  inset: 0;
+  background: #047857;
+  border-radius: 8px;
+  z-index: 0;
+}
+
+.filter-label {
+  position: relative;
+  z-index: 1;
+}
+
+.btn-primary {
+  background: #047857;
+  color: #ffffff;
+  width: 100%;
+  padding: 13px;
+  font-size: 0.95rem;
+}
+
+.btn-outline {
+  background: #f1f5f9;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+}
+
+.btn-whatsapp {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.btn-danger {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.section-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #047857;
+  margin: 14px 0 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.form-group {
+  margin-bottom: 10px;
+}
+
+.form-group label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 4px;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.92rem;
+  background: #ffffff;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+  outline: none;
+  border-color: #047857;
+  box-shadow: 0 0 0 3px rgba(4, 120, 87, 0.12);
+}
+
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 480px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  padding: 8px 12px;
+  gap: 10px;
+  z-index: 20;
+}
+
+.nav-btn {
+  flex: 1;
+  padding: 10px;
+  border-radius: 10px;
+  border: none;
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+  background: #f1f5f9;
+  color: #475569;
+  transition: transform 0.14s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.nav-btn.active {
+  background: #047857;
+  color: #ffffff;
+}
+/* ---------- Sindhi (RTL) text ---------- */
+.sd,
+.sd * {
+  font-family: 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Segoe UI', sans-serif;
+}
+label.sd,
+textarea.sd,
+select.sd {
+  direction: rtl;
+  text-align: right;
+}
+.section-title.sd {
+  font-size: 1rem;
+}
+
+/* ---------- Urgent box ---------- */
+.urgent-box {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+.urgent-title {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #c2410c;
+  margin-bottom: 6px;
+}
+.urgent-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 0;
+  font-size: 0.85rem;
+  color: #431407;
+  border-top: 1px dashed #fdba74;
+  cursor: pointer;
+}
+.urgent-row:first-of-type {
+  border-top: none;
+}
+.urgent-row .late {
+  color: #b91c1c;
+}
+
+/* ---------- Status bottom sheet ---------- */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.sheet {
+  width: 100%;
+  max-width: 480px;
+  background: #ffffff;
+  border-radius: 18px 18px 0 0;
+  padding: 18px 16px 22px;
+}
+.sheet-title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+.sheet-sub {
+  font-size: 0.82rem;
+  color: #64748b;
+  margin: 2px 0 12px;
+}
+.sheet-option {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #1e293b;
+  cursor: pointer;
+}
+.sheet-option.current {
+  background: #d1fae5;
+  border-color: #047857;
+  color: #065f46;
+}
+.sheet-cancel {
+  width: 100%;
+  padding: 12px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ---------- Backup notices ---------- */
+.notice {
+  font-size: 0.84rem;
+  padding: 10px 12px;
+  border-radius: 8px;
+  margin: 10px 0;
+}
+.notice.ok {
+  background: #ecfdf5;
+  color: #065f46;
+}
+.notice.error {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+.btn:disabled {
+  opacity: 0.55;
+}
+.nav-btn {
+  font-size: 0.8rem;
+  padding: 10px 6px;
+}
+
+
+/* ---------- Android edge-to-edge (status bar / navigation bar ke neeche na dabe) ---------- */
+.header {
+  padding-top: calc(18px + env(safe-area-inset-top, 0px));
+}
+.bottom-nav {
+  padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+}
+.app-container {
+  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+}
+
+
+/* ---------- Header back button ---------- */
+.header-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.back-btn {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-size: 2rem;
+  line-height: 1;
+  padding-bottom: 4px;
+  cursor: pointer;
+}
+.back-btn:active {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+
+/* ---------- Backup status card (Home) ---------- */
+.bk-card {
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 14px;
+  border: 1px solid transparent;
+}
+.bk-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+.bk-card.green .bk-title {
+  margin-bottom: 0;
+}
+.bk-card.red {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+.bk-card.orange {
+  background: #fff7ed;
+  border-color: #fed7aa;
+  color: #c2410c;
+}
+.bk-card.green {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+/* ---------- Highlight (Home se aaye customer par) ---------- */
+.card-highlight {
+  border-color: #047857;
+  animation: cardPulse 1.1s ease-in-out 2;
+}
+@keyframes cardPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(4, 120, 87, 0); }
+  50% { box-shadow: 0 0 0 6px rgba(4, 120, 87, 0.28); }
+}
+
+/* ---------- 4-button bottom nav ---------- */
+.nav-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 0.7rem;
+  line-height: 1.15;
+  padding: 8px 2px;
+  min-width: 0;
+}
+.nav-ico {
+  font-size: 1.15rem;
+}
+.bottom-nav {
+  gap: 6px;
+}
+
+/* ---------- Splash ---------- */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #065f46, #047857);
+  animation: splashOut 0.5s ease 1.5s forwards;
+}
+.splash-content {
+  animation: splashIn 0.5s ease both;
+}
+.splash-title {
+  font-size: 2.1rem;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+}
+.splash-sub {
+  font-size: 0.9rem;
+  opacity: 0.9;
+  margin-top: 8px;
+}
+@keyframes splashIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes splashOut {
+  from { opacity: 1; visibility: visible; }
+  to { opacity: 0; visibility: hidden; }
+}
