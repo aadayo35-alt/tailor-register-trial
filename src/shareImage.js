@@ -35,7 +35,13 @@ function wrap(ctx, text, maxW) {
   return lines;
 }
 
-function buildCanvas(c) {
+// Dukaan ka naam: faltu spaces/lines hata kar, lamba ho to chhota kar deta hai.
+const cleanShopName = (profile) => {
+  const raw = String(profile?.shopName ?? '').replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return (raw || 'Tailor Register').slice(0, 60);
+};
+
+function buildCanvas(c, shopName, shopPhone) {
   const kameez = [
     [S.length, c.kameezLength],
     [S.chest, c.chest],
@@ -88,7 +94,7 @@ function buildCanvas(c) {
   ctx.textAlign = 'left';
   ctx.fillStyle = '#d1fae5';
   ctx.font = `600 28px ${FONT}`;
-  ctx.fillText('USTAD PARAL FOGI  •  TAILORS', PAD, 70);
+  ctx.fillText(shopName.toUpperCase(), PAD, 70, W - PAD * 2 - 40);
 
   ctx.fillStyle = '#ffffff';
   ctx.font = `800 64px ${FONT}`;
@@ -182,7 +188,7 @@ function buildCanvas(c) {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#64748b';
   ctx.font = `500 26px ${FONT}`;
-  ctx.fillText('Ustad Paral Fogi Tailors  •  Shukriya!', W / 2, H - 44);
+  ctx.fillText(shopPhone ? `${shopName}  •  ${shopPhone}` : shopName, W / 2, H - 44, W - PAD * 2);
 
   return canvas;
 }
@@ -200,9 +206,11 @@ const blobToBase64 = (blob) =>
     r.readAsDataURL(blob);
   });
 
-export async function shareMeasurementImage(c) {
+export async function shareMeasurementImage(c, profile) {
   if (document.fonts?.ready) await document.fonts.ready;
-  const blob = await toBlob(buildCanvas(c));
+  const shopName = cleanShopName(profile);
+  const shopPhone = String(profile?.phone ?? '').trim().slice(0, 20);
+  const blob = await toBlob(buildCanvas(c, shopName, shopPhone));
   const safeName = c.name.replace(/[^a-z0-9]+/gi, '_').slice(0, 30) || 'customer';
   const fileName = `naap_${safeName}_${Date.now()}.png`;
 
@@ -212,7 +220,7 @@ export async function shareMeasurementImage(c) {
     const { uri } = await Filesystem.getUri({ path: fileName, directory: Directory.Cache });
     await Share.share({
       title: `${c.name} ka naap`,
-      text: `${c.name} - Ustad Paral Fogi Tailors`,
+      text: `${c.name} - ${shopName}`,
       files: [uri],
       dialogTitle: 'WhatsApp chunein',
     });
