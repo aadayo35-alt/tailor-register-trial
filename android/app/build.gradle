@@ -11,7 +11,7 @@ android {
     namespace = "com.ustadparalfogi.tailor"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.ustadparalfogi.tailor"
+        applicationId "com.tailorregister.trial"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
         versionName "1.0"
