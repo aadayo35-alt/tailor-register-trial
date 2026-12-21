@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Ustad Paral Fogi</string>
-    <string name="title_activity_main">Ustad Paral Fogi</string>
+    <string name="app_name">Tailor Register</string>
+    <string name="title_activity_main">Tailor Register</string>
     <string name="package_name">com.ustadparalfogi.tailor</string>
     <string name="custom_url_scheme">com.ustadparalfogi.tailor</string>
 </resources>
