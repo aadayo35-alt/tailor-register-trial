@@ -1,18 +1,21 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import './index.css';
+import './extra.css';
 import { S } from './sindhi';
 import { syncReminders } from './notifications';
 import { shareMeasurementImage } from './shareImage';
 import { exportBackupFile, readBackupFile } from './fileBackup';
 import { loadCustomers, syncCustomers } from './db';
 import {
-  isConfigured,
-  signIn,
-  signOut,
-  backupToDrive,
-  restoreFromDrive,
-} from './backup';
+  loadProfile,
+  saveProfile,
+  normalizeProfile,
+  validateProfile,
+  DEFAULT_TAGLINE,
+  LEGACY_SHOP_NAME,
+} from './profile';
+import { TRIAL_LIMIT, LOCK_EDITS_AT_LIMIT, getLicense, tryUnlock } from './license';
 
 const BACKUP_META_KEY = 'ustad_paral_fogi_backup_meta_v1';
 
@@ -23,6 +26,8 @@ const emptyForm = {
   suitCount: '1',
   deliveryDate: '',
   status: 'Pending',
+  totalAmount: '',
+  advance: '',
   kameezLength: '',
   chest: '',
   waist: '',
@@ -59,17 +64,13 @@ const STATUS_OPTIONS = [
   { value: 'Ready', label: '✅ Ready' },
 ];
 
+const FILTERS = ['All', 'Pending', 'Ready', 'Baaki'];
+
 const loadMeta = () => {
   try {
-    return (
-      JSON.parse(localStorage.getItem(BACKUP_META_KEY)) || {
-        enabled: false,
-        email: '',
-        lastBackupAt: null,
-      }
-    );
+    return JSON.parse(localStorage.getItem(BACKUP_META_KEY)) || { lastFileBackupAt: null };
   } catch {
-    return { enabled: false, email: '', lastBackupAt: null };
+    return { lastFileBackupAt: null };
   }
 };
 
@@ -98,11 +99,87 @@ const dueLabel = (n) => {
   return `${n} din baqi`;
 };
 
+// ---------- Paise ka hisaab (sab whole numbers, Rs) ----------
+const num = (v) => {
+  const n = Number(String(v ?? '').replace(/[^0-9.]/g, ''));
+  return Number.isFinite(n) ? n : 0;
+};
+const rs = (n) => `Rs ${Math.round(n).toLocaleString('en-US')}`;
+const todayISO = () => {
+  const d = new Date();
+  const p = (x) => String(x).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+const totalOf = (c) => num(c.totalAmount);
+const paidOf = (c) => (c.payments || []).reduce((s, p) => s + num(p.amount), 0);
+const hasTotal = (c) => totalOf(c) > 0;
+const balanceOf = (c) => Math.max(0, totalOf(c) - paidOf(c));
+
+// ---------- Dukaan ka profile form (setup aur edit dono ke liye) ----------
+function ProfileForm({ initial, submitLabel, onSubmit }) {
+  const [f, setF] = useState({
+    shopName: '',
+    ownerName: '',
+    phone: '',
+    city: '',
+    tagline: DEFAULT_TAGLINE,
+    ...initial,
+  });
+  const [errors, setErrors] = useState({});
+
+  const change = (e) => {
+    const { name, value } = e.target;
+    setF((p) => ({ ...p, [name]: value }));
+  };
+
+  const submit = (e) => {
+    e.preventDefault();
+    const errs = validateProfile(f);
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    onSubmit(f);
+  };
+
+  return (
+    <form onSubmit={submit}>
+      <div className="form-group">
+        <label>Dukaan Ka Naam *</label>
+        <input type="text" name="shopName" placeholder="Maslan: Al-Madina Tailors" value={f.shopName} onChange={change} />
+        {errors.shopName && <div className="field-error">{errors.shopName}</div>}
+      </div>
+      <div className="form-group">
+        <label>Maalik Ka Naam *</label>
+        <input type="text" name="ownerName" placeholder="Maslan: Ustad Ali" value={f.ownerName} onChange={change} />
+        {errors.ownerName && <div className="field-error">{errors.ownerName}</div>}
+      </div>
+      <div className="form-group">
+        <label>Mobile Number *</label>
+        <input type="tel" name="phone" placeholder="0300-1234567" value={f.phone} onChange={change} />
+        {errors.phone && <div className="field-error">{errors.phone}</div>}
+      </div>
+      <div className="form-group">
+        <label>Shehar / Address</label>
+        <input type="text" name="city" placeholder="Maslan: Larkana" value={f.city} onChange={change} />
+      </div>
+      <div className="form-group">
+        <label>Tagline (optional)</label>
+        <input type="text" name="tagline" value={f.tagline} onChange={change} />
+      </div>
+      <button type="submit" className="btn btn-primary">
+        {submitLabel}
+      </button>
+    </form>
+  );
+}
+
 export default function App() {
   const [customers, setCustomers] = useState([]);
   const [loaded, setLoaded] = useState(false);
 
-  const [tab, setTabRaw] = useState('home'); // home | customers | form | details | backup
+  const [profile, setProfile] = useState(loadProfile);
+  const [license, setLicense] = useState(getLicense);
+
+  const [tab, setTabRaw] = useState('home'); // home | customers | form | details | backup | settings
   const depthRef = useRef(0);
   const pendingRef = useRef(null);
   const [highlightId, setHighlightId] = useState(null);
@@ -111,16 +188,34 @@ export default function App() {
   const [filterStatus, setFilterStatus] = useState('All');
   const [formData, setFormData] = useState(emptyForm);
   const [selectedId, setSelectedId] = useState(null);
-  const [statusPickerFor, setStatusPickerFor] = useState(null);
+
+  // sheet: null | 'status:<id>' | 'pay:<id>'
+  const [sheet, setSheet] = useState(null);
+  const [lockOpen, setLockOpen] = useState(false);
+  const [payForm, setPayForm] = useState({ amount: '', date: '', note: '' });
+  const [payErr, setPayErr] = useState('');
 
   const [backupMeta, setBackupMeta] = useState(loadMeta);
-  const [bk, setBk] = useState({ busy: false, msg: '', error: false });
-  const firstRun = useRef(true);
   const fileInputRef = useRef(null);
+  const setupFileRef = useRef(null);
   const [fileMsg, setFileMsg] = useState({ msg: '', error: false });
+  const [setupMsg, setSetupMsg] = useState({ msg: '', error: false });
+  const [settingsMsg, setSettingsMsg] = useState('');
+  const [codeInput, setCodeInput] = useState('');
+  const [unlockMsg, setUnlockMsg] = useState({ msg: '', error: false });
 
   const selectedCustomer = customers.find((c) => c.id === selectedId) || null;
-  const pickerCustomer = customers.find((c) => c.id === statusPickerFor) || null;
+  const pickerCustomer = sheet?.startsWith('status:')
+    ? customers.find((c) => c.id === sheet.slice(7)) || null
+    : null;
+  const payCustomer = sheet?.startsWith('pay:')
+    ? customers.find((c) => c.id === sheet.slice(4)) || null
+    : null;
+
+  // ---------- Trial limit ----------
+  const locked = !license.unlocked && customers.length >= TRIAL_LIMIT;
+  const addLocked = locked;
+  const editsLocked = locked && LOCK_EDITS_AT_LIMIT;
 
   // ---------- Splash: max 2.5 second, CSS bhi khud chhupa deti hai (JS fail ho to bhi block nahi) ----------
   useEffect(() => {
@@ -132,8 +227,13 @@ export default function App() {
     };
   }, []);
 
+  // Page badalne par lock wali sheet band
+  useEffect(() => {
+    setLockOpen(false);
+  }, [tab]);
+
   // ---------- Navigation (Android back button + upar wala wapas button) ----------
-  // Home = root. Customers / Backup = Home ke upar ek level. Form / Details = unke upar.
+  // Home = root. Customers / Backup / Settings = Home ke upar ek level. Form / Details = unke upar.
   useEffect(() => {
     window.history.replaceState({ tab: 'home', depth: 0 }, '');
     const onPop = (e) => {
@@ -145,16 +245,18 @@ export default function App() {
         else window.history.replaceState({ tab: pending, depth: 1 }, '');
         depthRef.current = 1;
         setTabRaw(pending);
-        setStatusPickerFor(null);
+        setSheet(null);
         return;
       }
       depthRef.current = st.depth || 0;
       setTabRaw(st.tab || 'home');
-      setStatusPickerFor(st.sheet || null);
+      setSheet(st.sheet || null);
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
+
+  const isLevelOne = (t) => t === 'customers' || t === 'backup' || t === 'settings';
 
   const setTab = (next) => {
     if (next === 'home') {
@@ -162,13 +264,13 @@ export default function App() {
       else setTabRaw('home');
       return;
     }
-    if (next === 'customers' || next === 'backup') {
+    if (isLevelOne(next)) {
       if (next === tab) return;
       if (tab === 'home') {
         depthRef.current = 1;
         window.history.pushState({ tab: next, depth: 1 }, '');
         setTabRaw(next);
-      } else if (tab === 'customers' || tab === 'backup') {
+      } else if (isLevelOne(tab)) {
         depthRef.current = 1;
         window.history.replaceState({ tab: next, depth: 1 }, '');
         setTabRaw(next);
@@ -191,15 +293,15 @@ export default function App() {
     else setTabRaw('home');
   };
 
-  const openSheet = (id) => {
+  const openSheet = (name) => {
     depthRef.current += 1;
-    window.history.pushState({ tab, depth: depthRef.current, sheet: id }, '');
-    setStatusPickerFor(id);
+    window.history.pushState({ tab, depth: depthRef.current, sheet: name }, '');
+    setSheet(name);
   };
 
   const closeSheet = () => {
     if (window.history.state?.sheet) window.history.back();
-    else setStatusPickerFor(null);
+    else setSheet(null);
   };
 
   const openCustomerFromHome = (id) => {
@@ -235,7 +337,7 @@ export default function App() {
     });
   };
 
-  // Save locally + reminders + auto backup
+  // Data load
   useEffect(() => {
     let alive = true;
     // Android se kehte hain ke is app ka data apne aap saaf na kare.
@@ -250,39 +352,26 @@ export default function App() {
     };
   }, []);
 
+  // Save locally + reminders
   useEffect(() => {
     // Load hone se pehle kuch save nahi karte, warna khali list data mita degi.
     if (!loaded) return;
     syncCustomers(customers).catch((err) => console.warn('Save fail', err));
     syncReminders(customers);
-
-    if (firstRun.current) {
-      firstRun.current = false;
-      return;
-    }
-    // Khali list kabhi backup nahi karte, warna naye phone par purana backup overwrite ho jaata.
-    if (!backupMeta.enabled || customers.length === 0) return;
-
-    const t = setTimeout(async () => {
-      try {
-        const at = await backupToDrive(customers);
-        updateMeta({ lastBackupAt: at });
-        setBk({ busy: false, msg: '', error: false });
-      } catch {
-        setBk({
-          busy: false,
-          error: true,
-          msg: 'Auto backup nahi ho saka. Internet check karein, phir Backup tab se dobara try karein.',
-        });
-      }
-    }, 4000);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line
   }, [customers, loaded]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const openAdd = () => {
+    if (addLocked) {
+      setLockOpen(true);
+      return;
+    }
+    setFormData(emptyForm);
+    setTab('form');
   };
 
   const handleSave = (e) => {
@@ -291,17 +380,34 @@ export default function App() {
       alert('Customer ka naam likhna zaroori hai.');
       return;
     }
+    const isEdit = Boolean(formData.id);
+    if ((isEdit && editsLocked) || (!isEdit && addLocked)) {
+      setLockOpen(true);
+      return;
+    }
+    const total = Math.round(num(formData.totalAmount));
+    const adv = Math.round(num(formData.advance));
+    if (total > 0 && adv > total) {
+      alert('Advance total raqam se zyada nahi ho sakta.');
+      return;
+    }
+    // eslint-disable-next-line no-unused-vars
+    const { advance, ...rest } = formData;
+    const base = { ...rest, totalAmount: total > 0 ? String(total) : '' };
     const now = Date.now();
-    if (formData.id) {
+    if (isEdit) {
       setCustomers((prev) =>
-        prev.map((c) => (c.id === formData.id ? { ...formData, updatedAt: now } : c))
+        prev.map((c) =>
+          c.id === formData.id ? { ...base, payments: c.payments || [], updatedAt: now } : c
+        )
       );
     } else {
       const newCustomer = {
-        ...formData,
+        ...base,
         id: now.toString(),
         createdAt: new Date().toLocaleDateString('en-PK'),
         updatedAt: now,
+        payments: adv > 0 ? [{ id: now.toString(), date: todayISO(), amount: adv, note: 'Advance' }] : [],
       };
       setCustomers((prev) => [newCustomer, ...prev]);
     }
@@ -310,11 +416,19 @@ export default function App() {
   };
 
   const handleEdit = (customer) => {
-    setFormData(customer);
+    if (editsLocked) {
+      setLockOpen(true);
+      return;
+    }
+    setFormData({ ...emptyForm, ...customer, advance: '' });
     setTab('form');
   };
 
   const handleDelete = (id) => {
+    if (editsLocked) {
+      setLockOpen(true);
+      return;
+    }
     if (window.confirm('Kya aap waqai is customer ka record delete karna chahte hain?')) {
       setCustomers((prev) => prev.filter((c) => c.id !== id));
       if (selectedId === id) {
@@ -324,6 +438,14 @@ export default function App() {
     }
   };
 
+  const openStatus = (id) => {
+    if (editsLocked) {
+      setLockOpen(true);
+      return;
+    }
+    openSheet(`status:${id}`);
+  };
+
   const applyStatus = (id, status) => {
     setCustomers((prev) =>
       prev.map((c) => (c.id === id ? { ...c, status, updatedAt: Date.now() } : c))
@@ -331,9 +453,71 @@ export default function App() {
     closeSheet();
   };
 
+  // ---------- Payments ----------
+  const openPay = (id) => {
+    if (editsLocked) {
+      setLockOpen(true);
+      return;
+    }
+    setPayForm({ amount: '', date: todayISO(), note: '' });
+    setPayErr('');
+    openSheet(`pay:${id}`);
+  };
+
+  const savePayment = (id) => {
+    const c = customers.find((x) => x.id === id);
+    if (!c) return;
+    const amt = Math.round(num(payForm.amount));
+    if (amt <= 0) {
+      setPayErr('Raqam sahi likhein (0 se zyada).');
+      return;
+    }
+    const bal = balanceOf(c);
+    if (
+      hasTotal(c) &&
+      amt > bal &&
+      !window.confirm(`Baaki sirf ${rs(bal)} hai, aap ${rs(amt)} likh rahe hain. Phir bhi save karein?`)
+    ) {
+      return;
+    }
+    const now = Date.now();
+    setCustomers((prev) =>
+      prev.map((x) =>
+        x.id === id
+          ? {
+              ...x,
+              payments: [
+                ...(x.payments || []),
+                { id: String(now), date: payForm.date || todayISO(), amount: amt, note: payForm.note.trim() },
+              ],
+              updatedAt: now,
+            }
+          : x
+      )
+    );
+    closeSheet();
+  };
+
+  const deletePayment = (customerId, paymentId) => {
+    if (editsLocked) {
+      setLockOpen(true);
+      return;
+    }
+    if (!window.confirm('Ye payment delete karein?')) return;
+    setCustomers((prev) =>
+      prev.map((x) =>
+        x.id === customerId
+          ? { ...x, payments: (x.payments || []).filter((p) => p.id !== paymentId), updatedAt: Date.now() }
+          : x
+      )
+    );
+  };
+
+  const shopName = profile?.shopName || 'Tailor Register';
+
   const shareAsText = (c) => {
     const text =
-      `*Ustad Paral Fogi Tailors*\n` +
+      `*${shopName}*\n` +
       `Customer: ${c.name}\n` +
       `Suits: ${c.suitCount || 1} | Status: ${c.status}\n` +
       (c.deliveryDate ? `Delivery: ${c.deliveryDate}\n` : '') +
@@ -354,83 +538,21 @@ export default function App() {
   // Pehle design wali image share hoti hai; fail ho to purana text wa.me se jata hai.
   const shareOnWhatsApp = async (c) => {
     try {
-      await shareMeasurementImage(c);
+      await shareMeasurementImage(c, profile);
     } catch (err) {
       if (err?.name === 'AbortError' || /cancel/i.test(err?.message || '')) return;
       shareAsText(c);
     }
   };
 
-  // ---------- Google Drive ----------
-  const connectDrive = async () => {
-    setBk({ busy: true, msg: 'Google se connect ho raha hai...', error: false });
-    try {
-      const { email } = await signIn();
-      setBk({ busy: true, msg: 'Drive se purana data check ho raha hai...', error: false });
-      const remote = await restoreFromDrive();
-      const merged = remote ? mergeCustomers(customers, remote) : customers;
-      if (remote) setCustomers(merged);
-      let at = null;
-      if (merged.length) at = await backupToDrive(merged);
-      updateMeta({ enabled: true, email, lastBackupAt: at || backupMeta.lastBackupAt });
-      setBk({
-        busy: false,
-        error: false,
-        msg: remote
-          ? `✅ Connect ho gaya. Drive se ${remote.length} customers ka data aa gaya.`
-          : '✅ Connect ho gaya. Ab har tabdeeli automatically backup hogi.',
-      });
-    } catch (err) {
-      setBk({
-        busy: false,
-        error: true,
-        msg: `Connect nahi ho saka: ${err?.message || 'unknown error'}`,
-      });
-    }
-  };
-
-  const backupNow = async () => {
-    setBk({ busy: true, msg: 'Backup ho raha hai...', error: false });
-    try {
-      if (customers.length === 0) throw new Error('Abhi koi customer nahi hai');
-      const at = await backupToDrive(customers);
-      updateMeta({ lastBackupAt: at });
-      setBk({ busy: false, error: false, msg: '✅ Backup mukammal.' });
-    } catch (err) {
-      setBk({ busy: false, error: true, msg: `Backup fail: ${err?.message}` });
-    }
-  };
-
-  const restoreNow = async () => {
-    setBk({ busy: true, msg: 'Drive se data la rahe hain...', error: false });
-    try {
-      const remote = await restoreFromDrive();
-      if (!remote) {
-        setBk({ busy: false, error: true, msg: 'Drive par is account ka koi backup nahi mila.' });
-        return;
-      }
-      setCustomers((prev) => mergeCustomers(prev, remote));
-      setBk({ busy: false, error: false, msg: `✅ ${remote.length} customers ka data wapas aa gaya.` });
-    } catch (err) {
-      setBk({ busy: false, error: true, msg: `Restore fail: ${err?.message}` });
-    }
-  };
-
-  const disconnectDrive = async () => {
-    if (!window.confirm('Drive se disconnect karein? Purana backup Drive par rahega.')) return;
-    await signOut();
-    updateMeta({ enabled: false, email: '' });
-    setBk({ busy: false, error: false, msg: 'Disconnect ho gaya.' });
-  };
-
-  // ---------- File backup (bina Google setup ke) ----------
+  // ---------- File backup ----------
   const exportFile = async () => {
     if (customers.length === 0) {
       setFileMsg({ msg: 'Abhi koi customer nahi hai.', error: true });
       return;
     }
     try {
-      const how = await exportBackupFile(customers); // 'downloaded' | 'shared'
+      const how = await exportBackupFile(customers, { profile }); // 'downloaded' | 'shared'
       // Android share menu ye nahi batata ke file asal me save hui ya nahi, isliye user se pooch lete hain.
       const saved =
         how === 'downloaded' ||
@@ -453,12 +575,53 @@ export default function App() {
     e.target.value = '';
     if (!file) return;
     try {
-      const remote = await readBackupFile(file);
-      setCustomers((prev) => mergeCustomers(prev, remote));
-      setFileMsg({ msg: `✅ ${remote.length} customers ka data wapas aa gaya.`, error: false });
+      const res = await readBackupFile(file);
+      setCustomers((prev) => mergeCustomers(prev, res.customers));
+      setFileMsg({ msg: `✅ ${res.customers.length} customers ka data wapas aa gaya.`, error: false });
     } catch (err) {
       setFileMsg({ msg: err?.message || 'Restore nahi ho saka', error: true });
     }
+  };
+
+  // Pehli baar setup screen par hi purana backup restore (naye phone / reinstall ke liye)
+  const importAtSetup = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const res = await readBackupFile(file);
+      setCustomers((prev) => mergeCustomers(prev, res.customers));
+      const p = normalizeProfile(res.profile);
+      if (p) {
+        setProfile(saveProfile(p));
+      } else {
+        setSetupMsg({
+          msg: `✅ ${res.customers.length} customers wapas aa gaye. Is backup me dukaan ka profile nahi tha, neeche profile bharein.`,
+          error: false,
+        });
+      }
+    } catch (err) {
+      setSetupMsg({ msg: err?.message || 'Restore nahi ho saka', error: true });
+    }
+  };
+
+  // ---------- Unlock ----------
+  const doUnlock = () => {
+    if (tryUnlock(codeInput)) {
+      setLicense(getLicense());
+      setCodeInput('');
+      setUnlockMsg({ msg: '✅ Unlock ho gaya. Ab customers ki koi limit nahi.', error: false });
+    } else {
+      setUnlockMsg({
+        msg: 'Code sahi nahi hai. Device ID dobara bhej kar naya code mangwayein.',
+        error: true,
+      });
+    }
+  };
+
+  const shareDeviceId = () => {
+    const text = `Mera Device ID: ${license.installId}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
   };
 
   // ---------- Derived ----------
@@ -466,7 +629,12 @@ export default function App() {
     const matchesSearch =
       c.name.toLowerCase().includes(search.toLowerCase()) ||
       (c.phone && c.phone.includes(search));
-    const matchesStatus = filterStatus === 'All' || c.status === filterStatus;
+    const matchesStatus =
+      filterStatus === 'All'
+        ? true
+        : filterStatus === 'Baaki'
+          ? balanceOf(c) > 0
+          : c.status === filterStatus;
     return matchesSearch && matchesStatus;
   });
 
@@ -474,7 +642,14 @@ export default function App() {
   const pendingCount = customers.filter((c) => c.status === 'Pending').length;
   const readyCount = customers.filter((c) => c.status === 'Ready').length;
 
-  const lastBackupTs = Math.max(backupMeta.lastBackupAt || 0, backupMeta.lastFileBackupAt || 0);
+  const withTotal = customers.filter(hasTotal);
+  const totalBaaki = withTotal.reduce((s, c) => s + balanceOf(c), 0);
+  const topBaaki = withTotal
+    .filter((c) => balanceOf(c) > 0)
+    .sort((a, b) => balanceOf(b) - balanceOf(a))
+    .slice(0, 5);
+
+  const lastBackupTs = backupMeta.lastFileBackupAt || 0;
   const backupAgeMs = lastBackupTs ? Date.now() - lastBackupTs : Infinity;
   const backupAgeDays = lastBackupTs ? Math.floor(backupAgeMs / 86400000) : Infinity;
   const backupState = !lastBackupTs ? 'none' : backupAgeMs > 7 * 86400000 ? 'old' : 'ok';
@@ -496,7 +671,7 @@ export default function App() {
     <motion.span
       whileTap={{ scale: 0.92 }}
       className={`badge ${c.status === 'Ready' ? 'badge-ready' : 'badge-pending'}`}
-      onClick={() => openSheet(c.id)}
+      onClick={() => openStatus(c.id)}
       title="Status chunne ke liye tap karein"
     >
       {c.status} ▾
@@ -506,8 +681,8 @@ export default function App() {
   const splash = showSplash ? (
     <div className="splash" aria-hidden="true">
       <div className="splash-content">
-        <div className="splash-title">Ustad Paral Fogi</div>
-        <div className="splash-sub">Digital Tailor &amp; Measurement Register</div>
+        <div className="splash-title">{profile?.shopName || 'Tailor Register'}</div>
+        <div className="splash-sub">{profile?.tagline || DEFAULT_TAGLINE}</div>
       </div>
     </div>
   ) : null;
@@ -519,6 +694,53 @@ export default function App() {
         <div className="app-container">
           <div className="content" style={{ textAlign: 'center', padding: '80px 16px', color: '#64748b' }}>
             Data load ho raha hai...
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  // ---------- Pehli baar: dukaan ka profile ----------
+  if (!profile) {
+    return (
+      <>
+        {splash}
+        <div className="app-container">
+          <header className="header">
+            <div className="header-row">
+              <div>
+                <h1>Tailor Register</h1>
+                <p>Pehli baar setup</p>
+              </div>
+            </div>
+          </header>
+          <div className="content">
+            <div className="card">
+              <h2 style={{ fontSize: '1.05rem', marginBottom: '6px' }}>🏪 Dukaan Ka Profile</h2>
+              <p className="muted">Ye naam aur number app ke upar aur customers ko bheji gayi naap par nazar aayenge.</p>
+              <ProfileForm
+                initial={customers.length > 0 ? { shopName: LEGACY_SHOP_NAME } : {}}
+                submitLabel="Save Karke Shuru Karein"
+                onSubmit={(f) => setProfile(saveProfile(f))}
+              />
+            </div>
+            <div className="card">
+              <h2 style={{ fontSize: '1.05rem', marginBottom: '6px' }}>📥 Purana Backup Hai?</h2>
+              <p className="muted">
+                Naye phone par ya dobara install ke baad, backup file chunein. Profile aur customers sab wapas aa jayenge.
+              </p>
+              <button type="button" className="btn btn-outline" style={{ width: '100%' }} onClick={() => setupFileRef.current?.click()}>
+                Backup File se Restore
+              </button>
+              <input
+                ref={setupFileRef}
+                type="file"
+                accept=".json,application/json"
+                style={{ display: 'none' }}
+                onChange={importAtSetup}
+              />
+              {setupMsg.msg && <div className={`notice ${setupMsg.error ? 'error' : 'ok'}`}>{setupMsg.msg}</div>}
+            </div>
           </div>
         </div>
       </>
@@ -550,7 +772,7 @@ export default function App() {
             </button>
           )}
           <div>
-            <h1>Ustad Paral Fogi</h1>
+            <h1>{profile.shopName}</h1>
             <p>
               {tab === 'details' && selectedCustomer
                 ? selectedCustomer.name
@@ -560,11 +782,23 @@ export default function App() {
                     : 'Naya Customer'
                   : tab === 'backup'
                     ? 'Data Backup'
-                    : tab === 'customers'
-                      ? 'Customers'
-                      : 'Digital Tailor & Measurement Register'}
+                    : tab === 'settings'
+                      ? 'Profile aur Unlock'
+                      : tab === 'customers'
+                        ? 'Customers'
+                        : profile.tagline}
             </p>
+            {tab === 'home' && (
+              <div className="hdr-owner">
+                {profile.ownerName} • {profile.phone}
+              </div>
+            )}
           </div>
+          {tab === 'home' && (
+            <button type="button" className="hdr-gear" onClick={() => setTab('settings')} aria-label="Settings">
+              ⚙️
+            </button>
+          )}
         </div>
       </motion.header>
 
@@ -593,6 +827,23 @@ export default function App() {
               </motion.div>
             </div>
 
+            {!license.unlocked && (
+              <div className={`trial-card ${locked ? 'locked' : ''}`}>
+                <div className="trial-title">{locked ? '🔒 Trial limit poori ho gayi' : '🧪 Trial version'}</div>
+                <div className="trial-sub">
+                  Customers: {customers.length}/{TRIAL_LIMIT}
+                  {locked
+                    ? LOCK_EDITS_AT_LIMIT
+                      ? ' • ab sirf dekh sakte hain aur backup le sakte hain'
+                      : ' • ab naye customer add nahi ho sakte'
+                    : ''}
+                </div>
+                <button type="button" className="btn btn-outline" style={{ width: '100%' }} onClick={() => setTab('settings')}>
+                  🔑 Unlock code daalein
+                </button>
+              </div>
+            )}
+
             {(customers.length > 0 || backupState !== 'none') && (
               <div className={`bk-card ${backupState === 'none' ? 'red' : backupState === 'old' ? 'orange' : 'green'}`}>
                 {backupState === 'ok' ? (
@@ -609,6 +860,29 @@ export default function App() {
                       Abhi Backup Lein
                     </button>
                   </>
+                )}
+              </div>
+            )}
+
+            {withTotal.length > 0 && (
+              <div className={`bal-card ${totalBaaki > 0 ? 'due' : 'clear'}`}>
+                <div className="bal-title">💰 Kul Baaki Raqam</div>
+                <div className="bal-amount">{rs(totalBaaki)}</div>
+                {topBaaki.map((c) => (
+                  <div key={c.id} className="bal-row" onClick={() => openCustomerFromHome(c.id)}>
+                    <span>{c.name}</span>
+                    <strong>{rs(balanceOf(c))}</strong>
+                  </div>
+                ))}
+                {topBaaki.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ width: '100%', marginTop: '8px' }}
+                    onClick={() => openCustomersFiltered('Baaki')}
+                  >
+                    Sab baaki wale dekhein
+                  </button>
                 )}
               </div>
             )}
@@ -633,14 +907,7 @@ export default function App() {
             {customers.length === 0 && (
               <div className="card" style={{ textAlign: 'center', padding: '24px 14px' }}>
                 <p style={{ color: '#64748b', marginBottom: '12px' }}>Abhi koi customer record nahi hai.</p>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    setFormData(emptyForm);
-                    setTab('form');
-                  }}
-                >
+                <button type="button" className="btn btn-primary" onClick={openAdd}>
                   + Naya Customer Add Karein
                 </button>
               </div>
@@ -666,7 +933,7 @@ export default function App() {
             />
 
             <div className="btn-row filter-row" style={{ marginBottom: '14px', marginTop: 0 }}>
-              {['All', 'Pending', 'Ready'].map((st) => {
+              {FILTERS.map((st) => {
                 const isActive = filterStatus === st;
                 return (
                   <button
@@ -700,14 +967,7 @@ export default function App() {
                 <p style={{ color: '#64748b', marginBottom: '12px' }}>
                   Abhi koi customer record nahi mila.
                 </p>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    setFormData(emptyForm);
-                    setTab('form');
-                  }}
-                >
+                <button type="button" className="btn btn-primary" onClick={openAdd}>
                   + Naya Customer Add Karein
                 </button>
                 {totalCount === 0 && (
@@ -717,7 +977,7 @@ export default function App() {
                     style={{ width: '100%', marginTop: '10px' }}
                     onClick={() => setTab('backup')}
                   >
-                    ☁️ Google Drive se purana data wapas laayein
+                    📥 Purane backup se data wapas laayein
                   </button>
                 )}
               </motion.div>
@@ -747,6 +1007,20 @@ export default function App() {
                       {renderBadge(c)}
                     </div>
 
+                    {(hasTotal(c) || paidOf(c) > 0) && (
+                      <div className="money-line">
+                        <span>
+                          Total: {rs(totalOf(c))} | Mila: {rs(paidOf(c))}
+                        </span>
+                        {hasTotal(c) &&
+                          (balanceOf(c) > 0 ? (
+                            <span className="chip chip-baaki">Baaki {rs(balanceOf(c))}</span>
+                          ) : (
+                            <span className="chip chip-paid">Paid ✓</span>
+                          ))}
+                      </div>
+                    )}
+
                     <div className="measure-preview sd" lang="sd" dir="rtl">
                       <div><strong>{S.kameez} {S.length}:</strong> {c.kameezLength || '-'}</div>
                       <div><strong>{S.chest}:</strong> {c.chest || '-'}</div>
@@ -772,6 +1046,11 @@ export default function App() {
                       </button>
                       <button type="button" className="btn btn-whatsapp" onClick={() => shareOnWhatsApp(c)}>
                         WhatsApp
+                      </button>
+                    </div>
+                    <div className="btn-row">
+                      <button type="button" className="btn btn-outline" onClick={() => openPay(c.id)}>
+                        💰 Payment add karein
                       </button>
                     </div>
                   </motion.div>
@@ -834,6 +1113,24 @@ export default function App() {
                     <option value="Ready">Ready</option>
                   </select>
                 </div>
+              </div>
+
+              <div className="form-grid">
+                <div className="form-group">
+                  <label>Total Raqam (Rs)</label>
+                  <input type="tel" inputMode="numeric" name="totalAmount" placeholder="Maslan: 4500" value={formData.totalAmount} onChange={handleChange} />
+                </div>
+                {formData.id ? (
+                  <div className="form-group">
+                    <label>Payments</label>
+                    <div className="muted" style={{ marginTop: '10px' }}>Customers page par &quot;Payment add karein&quot; dabayein</div>
+                  </div>
+                ) : (
+                  <div className="form-group">
+                    <label>Advance Mila (Rs)</label>
+                    <input type="tel" inputMode="numeric" name="advance" placeholder="Maslan: 1000" value={formData.advance} onChange={handleChange} />
+                  </div>
+                )}
               </div>
 
               <div className="section-title sd" lang="sd" dir="rtl">{S.kameezTitle}</div>
@@ -919,6 +1216,38 @@ export default function App() {
                 {renderBadge(selectedCustomer)}
               </div>
 
+              <div className="section-title">Payment / Hisaab</div>
+              <div className="pay-sum">
+                <div>
+                  Total
+                  <strong>{hasTotal(selectedCustomer) ? rs(totalOf(selectedCustomer)) : '-'}</strong>
+                </div>
+                <div>
+                  Mila
+                  <strong>{rs(paidOf(selectedCustomer))}</strong>
+                </div>
+                <div className={balanceOf(selectedCustomer) > 0 ? 'due' : ''}>
+                  Baaki
+                  <strong>{hasTotal(selectedCustomer) ? rs(balanceOf(selectedCustomer)) : '-'}</strong>
+                </div>
+              </div>
+              {(selectedCustomer.payments || []).map((p) => (
+                <div className="pay-row" key={p.id}>
+                  <span>
+                    {p.date} • <strong>{rs(num(p.amount))}</strong>
+                    {p.note ? ` • ${p.note}` : ''}
+                  </span>
+                  <button type="button" className="pay-del" onClick={() => deletePayment(selectedCustomer.id, p.id)}>
+                    🗑
+                  </button>
+                </div>
+              ))}
+              <div className="btn-row">
+                <button type="button" className="btn btn-outline" onClick={() => openPay(selectedCustomer.id)}>
+                  💰 Payment add karein
+                </button>
+              </div>
+
               <div className="section-title sd" lang="sd" dir="rtl">{S.fullKameez}</div>
               <div className="measure-preview sd" lang="sd" dir="rtl">
                 <div><strong>{S.length}:</strong> {selectedCustomer.kameezLength || '-'}</div>
@@ -1000,51 +1329,68 @@ export default function App() {
                 Tip: har hafte ya bare order ke baad backup zaroor lein.
               </p>
             </div>
+          </motion.div>
+        )}
 
-            <div className="card" hidden={!isConfigured()}>
-              <h2 style={{ fontSize: '1.05rem', marginBottom: '6px' }}>☁️ Google Drive Backup</h2>
-              <p style={{ fontSize: '0.84rem', color: '#475569', marginBottom: '12px' }}>
-                Customers ka data aap ke Google Drive ke private app-folder me save hota hai. Naye phone par app
-                install karke isi Google account se connect karein, saara data wapas aa jayega.
-              </p>
+        {tab === 'settings' && (
+          <motion.div
+            key="settings"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+            className="content"
+          >
+            <div className="card">
+              <h2 style={{ fontSize: '1.05rem', marginBottom: '10px' }}>🏪 Dukaan Ka Profile</h2>
+              <ProfileForm
+                initial={profile}
+                submitLabel="Profile Save Karein"
+                onSubmit={(f) => {
+                  const saved = saveProfile(f);
+                  if (saved) {
+                    setProfile(saved);
+                    setSettingsMsg('✅ Profile save ho gaya.');
+                  }
+                }}
+              />
+              {settingsMsg && <div className="notice ok">{settingsMsg}</div>}
+            </div>
 
-
-              {backupMeta.enabled ? (
-                <>
-                  <div className="notice ok">
-                    Connected: <strong>{backupMeta.email || 'Google account'}</strong>
-                    <br />
-                    Aakhri backup:{' '}
-                    {backupMeta.lastBackupAt
-                      ? new Date(backupMeta.lastBackupAt).toLocaleString('en-PK')
-                      : 'abhi tak nahi'}
-                  </div>
-                  <div className="btn-row">
-                    <button type="button" className="btn btn-primary" disabled={bk.busy} onClick={backupNow}>
-                      Backup Abhi Karein
-                    </button>
-                  </div>
-                  <div className="btn-row">
-                    <button type="button" className="btn btn-outline" disabled={bk.busy} onClick={restoreNow}>
-                      Drive se Restore
-                    </button>
-                    <button type="button" className="btn btn-danger" disabled={bk.busy} onClick={disconnectDrive}>
-                      Disconnect
-                    </button>
-                  </div>
-                </>
+            <div className="card">
+              <h2 style={{ fontSize: '1.05rem', marginBottom: '6px' }}>🔑 Trial / Unlock</h2>
+              {license.unlocked ? (
+                <div className="notice ok">✅ Full version unlock hai. Customers ki koi limit nahi.</div>
               ) : (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={bk.busy || !isConfigured()}
-                  onClick={connectDrive}
-                >
-                  Google se Connect / Data Wapas Layein
-                </button>
+                <>
+                  <p className="muted">
+                    Trial me {TRIAL_LIMIT} customers tak add kar sakte hain. Abhi: {customers.length}/{TRIAL_LIMIT}.
+                    Unlock code ke liye neeche wala Device ID bhejein.
+                  </p>
+                  <div className="devid-box">
+                    <span>Aap ka Device ID</span>
+                    <strong>{license.installId}</strong>
+                  </div>
+                  <button type="button" className="btn btn-outline" style={{ width: '100%' }} onClick={shareDeviceId}>
+                    📤 Device ID WhatsApp par bhejein
+                  </button>
+                  <div className="form-group" style={{ marginTop: '12px' }}>
+                    <label>Unlock Code</label>
+                    <input
+                      type="text"
+                      value={codeInput}
+                      placeholder="XXXX-XXXX"
+                      autoCapitalize="characters"
+                      autoComplete="off"
+                      onChange={(e) => setCodeInput(e.target.value)}
+                    />
+                  </div>
+                  <button type="button" className="btn btn-primary" onClick={doUnlock}>
+                    Unlock Karein
+                  </button>
+                  {unlockMsg.msg && <div className={`notice ${unlockMsg.error ? 'error' : 'ok'}`}>{unlockMsg.msg}</div>}
+                </>
               )}
-
-              {bk.msg && <div className={`notice ${bk.error ? 'error' : 'ok'}`}>{bk.msg}</div>}
             </div>
           </motion.div>
         )}
@@ -1068,14 +1414,7 @@ export default function App() {
             <span className="nav-ico">📋</span>
             <span>Customers ({totalCount})</span>
           </button>
-          <button
-            type="button"
-            className="nav-btn"
-            onClick={() => {
-              setFormData(emptyForm);
-              setTab('form');
-            }}
-          >
+          <button type="button" className="nav-btn" onClick={openAdd}>
             <span className="nav-ico">➕</span>
             <span>Add</span>
           </button>
@@ -1122,6 +1461,105 @@ export default function App() {
               ))}
               <button type="button" className="sheet-cancel" onClick={() => closeSheet()}>
                 Cancel
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+
+        {payCustomer && (
+          <motion.div
+            className="sheet-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => closeSheet()}
+          >
+            <motion.div
+              className="sheet"
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', stiffness: 380, damping: 36 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="sheet-title">💰 Payment add karein</div>
+              <div className="sheet-sub">
+                {payCustomer.name}
+                {hasTotal(payCustomer) ? ` • Baaki: ${rs(balanceOf(payCustomer))}` : ''}
+              </div>
+              <div className="form-group">
+                <label>Raqam (Rs)</label>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  placeholder="Maslan: 1500"
+                  value={payForm.amount}
+                  onChange={(e) => setPayForm((p) => ({ ...p, amount: e.target.value }))}
+                />
+              </div>
+              <div className="form-group">
+                <label>Tareekh</label>
+                <input
+                  type="date"
+                  value={payForm.date}
+                  onChange={(e) => setPayForm((p) => ({ ...p, date: e.target.value }))}
+                />
+              </div>
+              <div className="form-group">
+                <label>Note (optional)</label>
+                <input
+                  type="text"
+                  placeholder="Maslan: Baaki raqam"
+                  value={payForm.note}
+                  onChange={(e) => setPayForm((p) => ({ ...p, note: e.target.value }))}
+                />
+              </div>
+              {payErr && <div className="field-error" style={{ marginBottom: '8px' }}>{payErr}</div>}
+              <button type="button" className="btn btn-primary" onClick={() => savePayment(payCustomer.id)}>
+                Payment Save Karein
+              </button>
+              <button type="button" className="sheet-cancel" onClick={() => closeSheet()}>
+                Cancel
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+
+        {lockOpen && (
+          <motion.div
+            className="sheet-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setLockOpen(false)}
+          >
+            <motion.div
+              className="sheet"
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', stiffness: 380, damping: 36 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="sheet-title">🔒 Trial limit poori ho gayi</div>
+              <div className="sheet-sub">
+                Is trial me {TRIAL_LIMIT} customers tak ki ijazat hai.
+                {LOCK_EDITS_AT_LIMIT
+                  ? ' Ab aap purana data dekh sakte hain aur backup le sakte hain. Naye customer ya tabdeeli ke liye unlock code chahiye.'
+                  : ' Naya customer add karne ke liye unlock code chahiye.'}
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setLockOpen(false);
+                  setTab('settings');
+                }}
+              >
+                🔑 Unlock code daalein
+              </button>
+              <button type="button" className="sheet-cancel" onClick={() => setLockOpen(false)}>
+                Baad me
               </button>
             </motion.div>
           </motion.div>
