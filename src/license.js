@@ -1,7 +1,7 @@
 // Trial limit + unlock code.
 // SECRET badalna zaroori hai: apna koi lamba random text likhein, aur wahi SECRET
 // code-generator.html mein bhi likhein. Dono jagah EXACT same hona chahiye.
-const SECRET = 'CHANGE-THIS-TO-YOUR-OWN-SECRET';
+const SECRET = 'fogi9Kq2xZm4TrW8vLb3HnP7';
 
 export const TRIAL_LIMIT = 10; // kitne customers tak trial chalega
 // true  = limit poori hone par naya customer, edit, delete, status badalna sab band (sirf dekhna aur backup)

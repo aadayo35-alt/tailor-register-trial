@@ -5,13 +5,20 @@ import { Share } from '@capacitor/share';
 const today = () => new Date().toISOString().slice(0, 10);
 
 // Backup file banata hai aur phone ka share menu kholta hai (wahan se Google Drive chunein).
-export async function exportBackupFile(customers) {
+// extras.profile = dukaan ka profile (backup me sath save hota hai).
+export async function exportBackupFile(customers, extras = {}) {
   const json = JSON.stringify(
-    { app: 'ustad-paral-fogi', version: 1, savedAt: Date.now(), customers },
+    {
+      app: 'tailor-register',
+      version: 2,
+      savedAt: Date.now(),
+      profile: extras.profile || null,
+      customers,
+    },
     null,
     2
   );
-  const fileName = `fogi-backup-${today()}.json`;
+  const fileName = `tailor-backup-${today()}.json`;
 
   if (Capacitor.isNativePlatform()) {
     await Filesystem.writeFile({
@@ -23,7 +30,7 @@ export async function exportBackupFile(customers) {
     const { uri } = await Filesystem.getUri({ path: fileName, directory: Directory.Cache });
     try {
       await Share.share({
-        title: 'Ustad Paral Fogi Backup',
+        title: `${extras.profile?.shopName || 'Tailor Register'} Backup`,
         files: [uri],
         dialogTitle: 'Google Drive chunein aur Save karein',
       });
@@ -43,7 +50,7 @@ export async function exportBackupFile(customers) {
   return 'downloaded';
 }
 
-// Chuni hui backup file se customers ki list wapas deta hai.
+// Chuni hui backup file se { customers, profile } wapas deta hai (profile purani backup me na ho to null).
 export async function readBackupFile(file) {
   const text = await file.text();
   let data;
@@ -56,5 +63,6 @@ export async function readBackupFile(file) {
   if (!Array.isArray(list)) throw new Error('Is file me customers ka data nahi mila');
   const valid = list.filter((c) => c && c.id && typeof c.name === 'string');
   if (!valid.length) throw new Error('Is file me koi customer nahi mila');
-  return valid;
+  const profile = data && !Array.isArray(data) && typeof data.profile === 'object' ? data.profile : null;
+  return { customers: valid, profile };
 }
