@@ -1,0 +1,197 @@
+/* ---------- Profile / Trial / Payments ke naye styles ---------- */
+.hdr-gear {
+  margin-left: auto;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+.hdr-gear:active {
+  background: rgba(255, 255, 255, 0.32);
+}
+.hdr-owner {
+  font-size: 0.76rem;
+  opacity: 0.85;
+  margin-top: 2px;
+}
+
+.field-error {
+  color: #b91c1c;
+  font-size: 0.78rem;
+  margin-top: 3px;
+}
+.muted {
+  font-size: 0.84rem;
+  color: #475569;
+  margin-bottom: 10px;
+}
+
+/* Sheets: lambi form ho to scroll ho */
+.sheet {
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+/* Trial card (Home) */
+.trial-card {
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 14px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e3a8a;
+}
+.trial-card.locked {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+.trial-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+.trial-sub {
+  font-size: 0.82rem;
+  margin-bottom: 8px;
+}
+
+/* Device ID box */
+.devid-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: #f1f5f9;
+  border: 1px dashed #94a3b8;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  font-size: 0.82rem;
+  color: #475569;
+}
+.devid-box strong {
+  font-size: 1.05rem;
+  letter-spacing: 1px;
+  color: #0f172a;
+}
+
+/* Paise ka hisaab */
+.money-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  color: #334155;
+  background: #f8fafc;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 8px 0 2px;
+}
+.chip {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+.chip-baaki {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.chip-paid {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+/* Home: Kul Baaki Raqam */
+.bal-card {
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 14px;
+  border: 1px solid transparent;
+}
+.bal-card.due {
+  background: #fff1f2;
+  border-color: #fecdd3;
+}
+.bal-card.clear {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+}
+.bal-title {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #475569;
+}
+.bal-amount {
+  font-size: 1.5rem;
+  font-weight: 800;
+  margin: 2px 0 6px;
+}
+.bal-card.due .bal-amount {
+  color: #b91c1c;
+}
+.bal-card.clear .bal-amount {
+  color: #065f46;
+}
+.bal-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 0;
+  font-size: 0.85rem;
+  color: #1e293b;
+  border-top: 1px dashed #fda4af;
+  cursor: pointer;
+}
+
+/* Payments ki list (customer details) */
+.pay-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  font-size: 0.86rem;
+  border-top: 1px dashed #cbd5e1;
+}
+.pay-row .pay-del {
+  border: none;
+  background: #fee2e2;
+  color: #b91c1c;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.pay-sum {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.pay-sum div {
+  background: #f8fafc;
+  border-radius: 8px;
+  padding: 8px 4px;
+  text-align: center;
+  font-size: 0.72rem;
+  color: #64748b;
+  font-weight: 600;
+}
+.pay-sum strong {
+  display: block;
+  font-size: 0.95rem;
+  color: #0f172a;
+  margin-top: 2px;
+}
+.pay-sum .due strong {
+  color: #b91c1c;
+}
