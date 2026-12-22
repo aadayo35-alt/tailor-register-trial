@@ -3,6 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import './index.css';
 import './extra.css';
 import { S } from './sindhi';
+import { buildDetails } from './details';
+import { orderISO } from './report';
 import { syncReminders } from './notifications';
 import { shareMeasurementImage } from './shareImage';
 import { exportBackupFile, readBackupFile } from './fileBackup';
@@ -30,7 +32,96 @@ import {
 } from './accounts';
 import { customersOfMonth, downloadMonthlyCsv, printReport } from './report';
 import { shareReceiptImage } from './receiptImage';
-import { monthLabel, currentMonthKey } from './dates';
+import { monthLabel, currentMonthKey, fmtDate } from './dates';
+
+const TAGS_KEY = 'tailor_register_custom_tags_v1';
+
+const loadTags = () => {
+  try {
+    const v = JSON.parse(localStorage.getItem(TAGS_KEY));
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+};
+
+const splitLine = (line) => line.split('،').map((t) => t.trim()).filter(Boolean);
+const hasTag = (notes, tag) => String(notes || '').split('\n').some((l) => splitLine(l).includes(tag));
+
+function QuickTags({ notes, onChange }) {
+  const [custom, setCustom] = useState(loadTags);
+  const timer = useRef(null);
+  const longPressed = useRef(false);
+
+  const store = (list) => {
+    setCustom(list);
+    try {
+      localStorage.setItem(TAGS_KEY, JSON.stringify(list));
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const toggle = (tag) => {
+    const text = String(notes || '');
+    if (!hasTag(text, tag)) {
+      onChange(text.trim() ? `${text.trim()}، ${tag}` : tag);
+      return;
+    }
+    onChange(
+      text
+        .split('\n')
+        .map((l) => splitLine(l).filter((t) => t !== tag).join('، '))
+        .filter(Boolean)
+        .join('\n')
+    );
+  };
+
+  const addTag = () => {
+    const tag = (window.prompt(S.newTag) || '').replace(/[،\n]/g, ' ').trim().slice(0, 40);
+    if (tag && !S.tags.includes(tag) && !custom.includes(tag)) store([...custom, tag]);
+  };
+
+  const stopPress = () => clearTimeout(timer.current);
+  const startPress = (tag) => {
+    stopPress();
+    longPressed.current = false;
+    if (!custom.includes(tag)) return;
+    timer.current = setTimeout(() => {
+      longPressed.current = true;
+      if (window.confirm(`"${tag}" ٽيگ هٽايون؟`)) store(custom.filter((t) => t !== tag));
+    }, 600);
+  };
+
+  return (
+    <>
+      <div className="quick-tags sd" lang="sd">
+        {[...S.tags, ...custom].map((tag) => (
+          <button
+            type="button"
+            key={tag}
+            className={`tag-chip ${hasTag(notes, tag) ? 'on' : ''}`}
+            onPointerDown={() => startPress(tag)}
+            onPointerUp={stopPress}
+            onPointerLeave={stopPress}
+            onPointerCancel={stopPress}
+            onContextMenu={(e) => e.preventDefault()}
+            onClick={() => {
+              if (longPressed.current) longPressed.current = false;
+              else toggle(tag);
+            }}
+          >
+            {tag}
+          </button>
+        ))}
+        <button type="button" className="tag-chip new" onClick={addTag}>
+          {S.newTag}
+        </button>
+      </div>
+      <div className="tag-hint sd" lang="sd" dir="rtl">{S.tagHint}</div>
+    </>
+  );
+}
 
 const BACKUP_META_KEY = 'ustad_paral_fogi_backup_meta_v1';
 
@@ -45,19 +136,27 @@ const emptyForm = {
   discount: '',
   advance: '',
   advanceMethod: 'Cash',
+  cNumber: '',
   kameezLength: '',
-  chest: '',
-  waist: '',
-  shoulder: '',
   sleeves: '',
+  patti: '',
+  chest: '',
+  wekar: '',
   collar: '',
-  daman: '',
+  plate: '',
+  mundo: '',
+  mori: '',
+  cuff: '',
+  design: '',
+  kanto: '',
+  sherwani: '',
+  collarType: '',
+  damanType: '',
+  pocketType: '',
   shalwarLength: '',
   pancha: '',
-  asan: '',
-  thigh: '',
-  collarType: 'Ban Collar',
-  pocketType: 'Front + Side',
+  shalwarType: '',
+  silai: '',
   notes: '',
 };
 
@@ -418,7 +517,7 @@ export default function App() {
     }
     // eslint-disable-next-line no-unused-vars
     const { advance, advanceMethod, ...rest } = formData;
-    const base = { ...rest, totalAmount: total > 0 ? String(total) : '', discount: disc > 0 ? String(disc) : '' };
+    const base = { ...rest, formVersion: 2, totalAmount: total > 0 ? String(total) : '', discount: disc > 0 ? String(disc) : '' };
     const now = Date.now();
     if (isEdit) {
       setCustomers((prev) =>
@@ -430,6 +529,7 @@ export default function App() {
       const newCustomer = {
         ...base,
         id: now.toString(),
+        orderDate: todayISO(),
         createdAt: new Date().toLocaleDateString('en-PK'),
         updatedAt: now,
         payments:
@@ -448,7 +548,13 @@ export default function App() {
       setLockOpen(true);
       return;
     }
-    setFormData({ ...emptyForm, ...customer, advance: '' });
+    setFormData({
+      ...emptyForm,
+      ...customer,
+      // Purane record me pocket khud-ba-khud bhari hui thi, is liye khali rakhte hain.
+      pocketType: customer.formVersion >= 2 ? customer.pocketType : '',
+      advance: '',
+    });
     setTab('form');
   };
 
@@ -570,11 +676,14 @@ export default function App() {
       `Customer: ${c.name}\n` +
       `Suits: ${c.suitCount || 1} | Status: ${c.status}\n` +
       (c.deliveryDate ? `Delivery: ${c.deliveryDate}\n` : '') +
-      `\n*${S.kameez} ${S.kameezTitle}:*\n` +
-      `${S.length}: ${c.kameezLength || '-'} | ${S.chest}: ${c.chest || '-'} | ${S.waist}: ${c.waist || '-'}\n` +
-      `${S.shoulder}: ${c.shoulder || '-'} | ${S.sleeves}: ${c.sleeves || '-'} | ${S.collar}: ${c.collar || '-'}\n` +
-      `\n*${S.shalwarTitle}:*\n` +
-      `${S.length}: ${c.shalwarLength || '-'} | ${S.pancha}: ${c.pancha || '-'} | ${S.asan}: ${c.asan || '-'}`;
+      `C#: ${c.cNumber || '-'} | Date: ${fmtDate(c.orderDate || orderISO(c)) || '-'}\n` +
+      Object.entries(buildDetails(c))
+        .map(([key, items]) => {
+          const title = { kameez: S.fullKameez, style: S.styleTitle, shalwar: S.fullShalwar }[key];
+          return `\n*${title}:*\n` + items.map(([label, v]) => `${label}: ${v || '-'}`).join('\n');
+        })
+        .join('\n') +
+      (c.notes ? `\n\n${S.notes}: ${c.notes}` : '');
 
     const cleanPhone = (c.phone || '').replace(/[^0-9]/g, '');
     const waPhone = cleanPhone.startsWith('03') ? '92' + cleanPhone.slice(1) : cleanPhone;
@@ -1203,7 +1312,7 @@ export default function App() {
                     <div className="measure-preview sd" lang="sd" dir="rtl">
                       <div><strong>{S.kameez} {S.length}:</strong> {c.kameezLength || '-'}</div>
                       <div><strong>{S.chest}:</strong> {c.chest || '-'}</div>
-                      <div><strong>{S.shoulder}:</strong> {c.shoulder || '-'}</div>
+                      <div><strong>{S.wekar}:</strong> {c.wekar || '-'}</div>
                       <div><strong>{S.sleeves}:</strong> {c.sleeves || '-'}</div>
                       <div><strong>{S.shalwar} {S.length}:</strong> {c.shalwarLength || '-'}</div>
                       <div><strong>{S.pancha}:</strong> {c.pancha || '-'}</div>
@@ -1256,54 +1365,70 @@ export default function App() {
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -14 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
-            className="content"
+            className="content slip"
             onSubmit={handleSave}
           >
-            <div className="card">
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  marginBottom: '12px',
-                  gap: '8px',
-                }}
-              >
-                <h2 style={{ fontSize: '1.05rem', margin: 0 }}>
-                  {formData.id ? 'Customer Record Edit Karein' : 'Naya Customer & Naap'}
-                </h2>
-              </div>
-
-              <div className="form-group">
-                <label>Customer Ka Naam *</label>
-                <input type="text" name="name" placeholder="Maslan: Muhammad Ali" value={formData.name} onChange={handleChange} required />
-              </div>
-
-              <div className="form-grid">
-                <div className="form-group">
-                  <label>Mobile Number</label>
-                  <input type="tel" name="phone" placeholder="0300-1234567" value={formData.phone} onChange={handleChange} />
-                </div>
-                <div className="form-group">
-                  <label>Suits Ki Tadaad</label>
-                  <input type="number" name="suitCount" min="1" value={formData.suitCount} onChange={handleChange} />
-                </div>
-              </div>
-
-              <div className="form-grid">
-                <div className="form-group">
-                  <label>Delivery Date</label>
-                  <input type="date" name="deliveryDate" value={formData.deliveryDate} onChange={handleChange} />
-                </div>
-                <div className="form-group">
-                  <label>Order Status</label>
-                  <select name="status" value={formData.status} onChange={handleChange}>
-                    <option value="Pending">Pending</option>
-                    <option value="Ready">Ready</option>
+            {(() => {
+              const input = (name, label, props = {}) => (
+                <label className="slip-row" key={name}>
+                  <b className="sd">{label}</b>
+                  <input type="text" name={name} value={formData[name] ?? ''} onChange={handleChange} {...props} />
+                </label>
+              );
+              const measure = (name) => input(name, S[name === 'kameezLength' || name === 'shalwarLength' ? 'length' : name], { inputMode: 'decimal' });
+              const text = (name) => input(name, S[name]);
+              const select = (name, label, options, empty = true) => (
+                <label className="slip-row" key={name}>
+                  <b className="sd">{label}</b>
+                  <select className="sd" name={name} value={formData[name] ?? ''} onChange={handleChange}>
+                    {empty && <option value="">-</option>}
+                    {Object.entries(options).map(([val, l]) => (
+                      <option key={val} value={val}>{l}</option>
+                    ))}
                   </select>
+                </label>
+              );
+              const box = (title, children) => (
+                <div className="slip-box">
+                  <h3 className="slip-title sd" lang="sd">{title}</h3>
+                  {children}
                 </div>
-              </div>
+              );
+              return (
+                <>
+                  <h2 className="slip-head">
+                    {formData.id ? 'Customer Record Edit Karein' : 'Naya Customer & Naap'}
+                  </h2>
+                  {box(S.customerTitle, <>
+                    {input('name', S.name, { required: true })}
+                    {input('phone', S.phone, { type: 'tel' })}
+                    {input('cNumber', S.cNumber)}
+                    <label className="slip-row">
+                      <b className="sd">{S.date}</b>
+                      <input type="text" readOnly value={fmtDate(formData.id ? formData.orderDate || orderISO(formData) : todayISO())} />
+                    </label>
+                    {input('suitCount', S.suitCount, { type: 'number', min: '1' })}
+                    {input('deliveryDate', S.deliveryDate, { type: 'date' })}
+                    {select('status', S.status, { Pending: S.pendingLabel, Ready: S.readyLabel }, false)}
+                  </>)}
+                  {box(S.kameezTitle, ['kameezLength', 'sleeves', 'patti', 'chest', 'wekar', 'collar'].map(measure))}
+                  {box(S.styleTitle, <>
+                    {['plate', 'mundo', 'mori', 'cuff', 'design', 'kanto'].map(text)}
+                    {select('collarType', S.collarStyle, S.collarTypes)}
+                    {select('damanType', S.damanType, S.damanTypes)}
+                    {select('pocketType', S.pocket, S.pockets)}
+                    {text('sherwani')}
+                  </>)}
+                  {box(S.shalwarTitle, <>
+                    {['shalwarLength', 'pancha'].map(measure)}
+                    {select('shalwarType', S.shalwarType, S.shalwarTypes)}
+                    {select('silai', S.silai, S.silaiTypes)}
+                  </>)}
+                </>
+              );
+            })()}
 
+            <div className="card">
               <div className="form-grid">
                 <div className="form-group">
                   <label>Total Raqam (Rs)</label>
@@ -1341,65 +1466,27 @@ export default function App() {
                 </div>
               )}
 
-              <div className="section-title sd" lang="sd" dir="rtl">{S.kameezTitle}</div>
-              <div className="form-vertical">
-                {[
-                  ['kameezLength', S.length, '38'],
-                  ['chest', S.chest, '22'],
-                  ['waist', S.waist, '20'],
-                  ['shoulder', S.shoulder, '18'],
-                  ['sleeves', S.sleeves, '23.5'],
-                  ['collar', S.collar, '15.5'],
-                  ['daman', S.daman, '22'],
-                ].map(([name, label, ph]) => (
-                  <div className="form-group" key={name}>
-                    <label className="sd" lang="sd" dir="rtl">{label}</label>
-                    <input type="text" inputMode="decimal" name={name} placeholder={ph} value={formData[name]} onChange={handleChange} />
-                  </div>
-                ))}
-                <div className="form-group">
-                  <label className="sd" lang="sd" dir="rtl">{S.collarStyle}</label>
-                  <select className="sd" name="collarType" value={formData.collarType} onChange={handleChange}>
-                    {Object.entries(S.collarTypes).map(([val, label]) => (
-                      <option key={val} value={val}>{label}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="section-title sd" lang="sd" dir="rtl">{S.shalwarTitle}</div>
-              <div className="form-vertical">
-                {[
-                  ['shalwarLength', S.length, '39'],
-                  ['pancha', S.pancha, '8'],
-                  ['asan', S.asan, '15'],
-                  ['thigh', S.thigh, '14'],
-                ].map(([name, label, ph]) => (
-                  <div className="form-group" key={name}>
-                    <label className="sd" lang="sd" dir="rtl">{label}</label>
-                    <input type="text" inputMode="decimal" name={name} placeholder={ph} value={formData[name]} onChange={handleChange} />
-                  </div>
-                ))}
-              </div>
-
-              <div className="form-group">
-                <label className="sd" lang="sd" dir="rtl">{S.notes}</label>
-                <textarea
-                  className="sd"
-                  lang="sd"
-                  dir="rtl"
-                  name="notes"
-                  rows="2"
-                  placeholder={S.notesPlaceholder}
-                  value={formData.notes}
-                  onChange={handleChange}
-                />
-              </div>
-
-              <button type="submit" className="btn btn-primary">
-                Save Customer Record
-              </button>
             </div>
+
+            <div className="form-group">
+              <label className="sd" lang="sd" dir="rtl">{S.notes}</label>
+              <textarea
+                className="sd"
+                lang="sd"
+                dir="rtl"
+                name="notes"
+                rows="2"
+                placeholder={S.notesPlaceholder}
+                value={formData.notes}
+                onChange={handleChange}
+              />
+            </div>
+            <QuickTags notes={formData.notes} onChange={(notes) => setFormData((prev) => ({ ...prev, notes }))} />
+
+            <button type="submit" className="btn btn-primary">
+              Save Customer Record
+            </button>
+            <div className="form-end-space" />
           </motion.form>
         )}
 
@@ -1501,28 +1588,21 @@ export default function App() {
                 )}
               </div>
 
-              <div className="section-title sd" lang="sd" dir="rtl">{S.fullKameez}</div>
-              <div className="measure-preview sd" lang="sd" dir="rtl">
-                <div><strong>{S.length}:</strong> {selectedCustomer.kameezLength || '-'}</div>
-                <div><strong>{S.chest}:</strong> {selectedCustomer.chest || '-'}</div>
-                <div><strong>{S.waist}:</strong> {selectedCustomer.waist || '-'}</div>
-                <div><strong>{S.shoulder}:</strong> {selectedCustomer.shoulder || '-'}</div>
-                <div><strong>{S.sleeves}:</strong> {selectedCustomer.sleeves || '-'}</div>
-                <div><strong>{S.collar}:</strong> {selectedCustomer.collar || '-'}</div>
-                <div><strong>{S.daman}:</strong> {selectedCustomer.daman || '-'}</div>
-                <div>
-                  <strong>{S.collarStyle}:</strong>{' '}
-                  {S.collarTypes[selectedCustomer.collarType] || selectedCustomer.collarType || '-'}
+              <div className="customer-meta">
+                C#: {selectedCustomer.cNumber || '-'} • Date: {fmtDate(selectedCustomer.orderDate || orderISO(selectedCustomer)) || '-'}
+              </div>
+              {Object.entries(buildDetails(selectedCustomer)).map(([key, items]) => (
+                <div key={key}>
+                  <div className="section-title sd" lang="sd" dir="rtl">
+                    {{ kameez: S.fullKameez, style: S.styleTitle, shalwar: S.fullShalwar }[key]}
+                  </div>
+                  <div className="measure-preview sd" lang="sd" dir="rtl">
+                    {items.map(([label, value]) => (
+                      <div key={label}><strong>{label}:</strong> {value || '-'}</div>
+                    ))}
+                  </div>
                 </div>
-              </div>
-
-              <div className="section-title sd" lang="sd" dir="rtl">{S.fullShalwar}</div>
-              <div className="measure-preview sd" lang="sd" dir="rtl">
-                <div><strong>{S.length}:</strong> {selectedCustomer.shalwarLength || '-'}</div>
-                <div><strong>{S.pancha}:</strong> {selectedCustomer.pancha || '-'}</div>
-                <div><strong>{S.asan}:</strong> {selectedCustomer.asan || '-'}</div>
-                <div><strong>{S.thigh}:</strong> {selectedCustomer.thigh || '-'}</div>
-              </div>
+              ))}
 
               {selectedCustomer.notes && (
                 <div className="sd" lang="sd" dir="rtl" style={{ marginTop: '10px', fontSize: '0.9rem', color: '#334155' }}>

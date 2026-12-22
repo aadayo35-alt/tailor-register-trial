@@ -680,3 +680,20 @@ input[type='date'] {
   font-size: 0.78rem;
   color: #475569;
 }
+
+/* ---------- 3-button / gesture navigation ke liye neeche ki jagah ---------- */
+:root {
+  --nav-gap: max(28px, calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + 20px));
+}
+.bottom-nav {
+  padding-bottom: var(--nav-gap);
+}
+.app-container {
+  padding-bottom: calc(96px + var(--nav-gap));
+}
+.sheet {
+  padding-bottom: calc(12px + var(--nav-gap));
+}
+.form-end-space {
+  height: 32px;
+}

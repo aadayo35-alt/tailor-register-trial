@@ -2,6 +2,9 @@ import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { S } from './sindhi';
+import { buildDetails } from './details';
+import { fmtDate } from './dates';
+import { orderISO } from './report';
 
 const W = 1080;
 const PAD = 48;
@@ -42,22 +45,7 @@ const cleanShopName = (profile) => {
 };
 
 function buildCanvas(c, shopName, shopPhone) {
-  const kameez = [
-    [S.length, c.kameezLength],
-    [S.chest, c.chest],
-    [S.waist, c.waist],
-    [S.shoulder, c.shoulder],
-    [S.sleeves, c.sleeves],
-    [S.collar, c.collar],
-    [S.daman, c.daman],
-    [S.collarStyle, S.collarTypes[c.collarType] || c.collarType],
-  ];
-  const shalwar = [
-    [S.length, c.shalwarLength],
-    [S.pancha, c.pancha],
-    [S.asan, c.asan],
-    [S.thigh, c.thigh],
-  ];
+  const { kameez, style, shalwar } = buildDetails(c);
 
   // Notes ki height pehle naap lete hain
   const probe = document.createElement('canvas').getContext('2d');
@@ -66,7 +54,7 @@ function buildCanvas(c, shopName, shopPhone) {
 
   const sectionH = (n) => 80 + Math.ceil(n / 2) * (CELL_H + 16) + 10;
   const notesH = noteLines.length ? 70 + noteLines.length * 46 + 30 : 0;
-  const H = 300 + sectionH(kameez.length) + sectionH(shalwar.length) + notesH + 110;
+  const H = 300 + sectionH(kameez.length) + sectionH(style.length) + sectionH(shalwar.length) + notesH + 110;
 
   const scale = 1;
   const canvas = document.createElement('canvas');
@@ -102,10 +90,11 @@ function buildCanvas(c, shopName, shopPhone) {
 
   ctx.font = `500 30px ${FONT}`;
   ctx.fillStyle = '#ecfdf5';
-  const meta = [c.phone && `📞 ${c.phone}`, `Suits: ${c.suitCount || 1}`, c.deliveryDate && `📅 ${c.deliveryDate}`]
+  const meta = [c.phone && `📞 ${c.phone}`, `Suits: ${c.suitCount || 1}`, c.deliveryDate && `📅 ${fmtDate(c.deliveryDate)}`]
     .filter(Boolean)
     .join('    ');
   ctx.fillText(meta, PAD, 205, W - PAD * 2);
+  ctx.fillText(`C#: ${c.cNumber || '-'}    Date: ${fmtDate(c.orderDate || orderISO(c)) || '-'}`, PAD, 248, W - PAD * 2);
 
   // Status pill
   const ready = c.status === 'Ready';
@@ -157,12 +146,13 @@ function buildCanvas(c, shopName, shopPhone) {
       ctx.textAlign = 'left';
       ctx.fillStyle = value ? '#047857' : '#cbd5e1';
       ctx.font = `800 46px ${FONT}`;
-      ctx.fillText(String(value || '—'), x + 26, cy + 64, CELL_W / 2 - 20);
+      ctx.fillText(String(value || '-'), x + 26, cy + 64, CELL_W / 2 - 20);
     });
     y += Math.ceil(items.length / 2) * (CELL_H + 16) + 10;
   };
 
   drawSection(S.fullKameez, kameez, '#047857');
+  drawSection(S.styleTitle, style, '#065f46');
   drawSection(S.fullShalwar, shalwar, '#0f766e');
 
   if (noteLines.length) {

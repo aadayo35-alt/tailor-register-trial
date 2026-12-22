@@ -6,14 +6,11 @@ import { S } from './sindhi';
 export const buildDetails = (c) => ({
   kameez: [
     [S.length, c.kameezLength],
-    [S.chest, c.chest],
-    [S.waist, c.waist],
-    [S.shoulder, c.shoulder],
     [S.sleeves, c.sleeves],
     [S.patti, c.patti],
+    [S.chest, c.chest],
     [S.wekar, c.wekar],
     [S.collar, c.collar],
-    [S.gherao, c.daman],
   ],
   style: [
     [S.plate, c.plate],
@@ -22,6 +19,7 @@ export const buildDetails = (c) => ({
     [S.cuff, c.cuff],
     [S.design, c.design],
     [S.kanto, c.kanto],
+    [S.sherwani, c.sherwani],
     [S.collarStyle, S.collarTypes[c.collarType] || c.collarType],
     [S.damanType, S.damanTypes[c.damanType] || c.damanType],
     [S.pocket, c.formVersion >= 2 ? S.pockets[c.pocketType] || c.pocketType : ''],
@@ -29,8 +27,6 @@ export const buildDetails = (c) => ({
   shalwar: [
     [S.length, c.shalwarLength],
     [S.pancha, c.pancha],
-    [S.asan, c.asan],
-    [S.thigh, c.thigh],
     [S.shalwarType, S.shalwarTypes[c.shalwarType] || c.shalwarType],
     [S.silai, S.silaiTypes[c.silai] || c.silai],
   ],
