@@ -195,3 +195,104 @@
 .pay-sum .due strong {
   color: #b91c1c;
 }
+
+
+/* =====================================================
+   Vertical (single column) naap form + Sindhi labels
+   ===================================================== */
+.form-vertical {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.form-vertical .form-group {
+  margin-bottom: 8px;
+}
+.form-group label[dir='rtl'],
+.form-group label[dir='auto'],
+.form-group label.sd {
+  unicode-bidi: plaintext;
+  font-family: 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Segoe UI', sans-serif;
+  font-size: 0.9rem;
+}
+.form-vertical input,
+.form-vertical select {
+  min-height: 44px;
+  font-size: 1rem;
+}
+
+/* =====================================================
+   Payment badge / progress / method chips
+   ===================================================== */
+.pay-badge { font-size: 0.72rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.pay-unpaid { background: #fee2e2; color: #b91c1c; }
+.pay-partial { background: #fef3c7; color: #b45309; }
+.pay-paid { background: #d1fae5; color: #065f46; }
+
+.pay-progress { height: 8px; border-radius: 999px; background: #e2e8f0; overflow: hidden; margin: 8px 0 4px; }
+.pay-progress > i { display: block; height: 100%; border-radius: 999px; background: #047857; transition: width 0.3s ease; }
+.pay-progress.partial > i { background: #f59e0b; }
+.pay-progress.unpaid > i { background: #ef4444; }
+.pay-text { display: flex; justify-content: space-between; gap: 8px; font-size: 0.78rem; color: #475569; }
+.disc-line { color: #b45309; font-weight: 700; }
+
+.pay-sum { grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); }
+.pay-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+.pay-btn {
+  border: none; background: #e2e8f0; color: #1e293b; border-radius: 8px;
+  padding: 4px 8px; font-size: 0.8rem; cursor: pointer;
+}
+
+.method-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.method-chip {
+  border: 1.5px solid #cbd5e1; background: #f8fafc; color: #334155; border-radius: 999px;
+  padding: 7px 12px; font-size: 0.82rem; font-weight: 700; cursor: pointer;
+}
+.method-chip.on { background: #047857; border-color: #047857; color: #ffffff; }
+
+/* =====================================================
+   Hisaab (Home card + Hisaab page)
+   ===================================================== */
+.hisaab-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.hisaab-cards.two { grid-template-columns: repeat(2, 1fr); }
+.hisaab-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 4px; text-align: center; }
+.hisaab-card b { display: block; font-size: 0.98rem; font-weight: 800; color: #0f172a; }
+.hisaab-card span { font-size: 0.7rem; color: #64748b; font-weight: 600; }
+.hisaab-card.recv b { color: #047857; }
+.hisaab-card.pend b { color: #b91c1c; }
+.hisaab-card.disc b { color: #b45309; }
+
+.hisaab-sub-title { font-size: 0.8rem; font-weight: 800; color: #475569; margin: 10px 0 2px; }
+.hisaab-item { border-top: 1px dashed #cbd5e1; padding: 8px 0; }
+.hisaab-item:first-of-type { border-top: none; }
+.hisaab-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.9rem; cursor: pointer; }
+.hisaab-row b { display: block; }
+.hisaab-sub { display: block; font-size: 0.74rem; color: #64748b; margin-top: 1px; }
+.hisaab-row .amt { font-weight: 800; color: #b91c1c; white-space: nowrap; }
+.hisaab-actions { display: flex; gap: 6px; margin-top: 6px; }
+.hisaab-actions .btn { padding: 8px 4px; font-size: 0.76rem; }
+
+/* =====================================================
+   Monthly report
+   ===================================================== */
+.report-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+.report-bar input[type='month'] {
+  flex: 1; min-height: 44px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #ffffff;
+}
+.report-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.report-table { width: 100%; border-collapse: collapse; font-size: 0.76rem; background: #ffffff; }
+.report-table th, .report-table td { border: 1px solid #e2e8f0; padding: 6px 7px; text-align: right; white-space: nowrap; }
+.report-table th:first-child, .report-table td:first-child { text-align: left; }
+.report-table th { background: #d1fae5; color: #065f46; }
+.report-table tfoot td { font-weight: 800; background: #f1f5f9; }
+.print-title { font-size: 1rem; margin-bottom: 8px; }
+
+@media print {
+  .header, .bottom-nav, .no-print, .splash, .sheet-backdrop { display: none !important; }
+  html, body, .app-container { background: #ffffff !important; box-shadow: none !important; max-width: none !important; padding: 0 !important; }
+  .content { padding: 0 !important; }
+  .report-table { font-size: 11px; }
+  .report-table th, .report-table td { border-color: #94a3b8; }
+  .report-table-wrap { overflow: visible; }
+  tr { page-break-inside: avoid; }
+}

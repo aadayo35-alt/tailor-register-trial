@@ -16,6 +16,21 @@ import {
   LEGACY_SHOP_NAME,
 } from './profile';
 import { TRIAL_LIMIT, LOCK_EDITS_AT_LIMIT, getLicense, tryUnlock } from './license';
+import {
+  num,
+  rs,
+  calcAccount,
+  sumAccounts,
+  latestPayment,
+  receivedOnDate,
+  receivedInMonth,
+  buildPhoneUrl,
+  reminderText,
+  PAY_METHODS,
+} from './accounts';
+import { customersOfMonth, downloadMonthlyCsv, printReport } from './report';
+import { shareReceiptImage } from './receiptImage';
+import { monthLabel, currentMonthKey } from './dates';
 
 const BACKUP_META_KEY = 'ustad_paral_fogi_backup_meta_v1';
 
@@ -27,7 +42,9 @@ const emptyForm = {
   deliveryDate: '',
   status: 'Pending',
   totalAmount: '',
+  discount: '',
   advance: '',
+  advanceMethod: 'Cash',
   kameezLength: '',
   chest: '',
   waist: '',
@@ -99,21 +116,17 @@ const dueLabel = (n) => {
   return `${n} din baqi`;
 };
 
-// ---------- Paise ka hisaab (sab whole numbers, Rs) ----------
-const num = (v) => {
-  const n = Number(String(v ?? '').replace(/[^0-9.]/g, ''));
-  return Number.isFinite(n) ? n : 0;
-};
-const rs = (n) => `Rs ${Math.round(n).toLocaleString('en-US')}`;
+// ---------- Paise ka hisaab ----------
+// Saari calculation accounts.js me hai: total - chhoot = net, baaki = net - mila.
 const todayISO = () => {
   const d = new Date();
   const p = (x) => String(x).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 };
-const totalOf = (c) => num(c.totalAmount);
-const paidOf = (c) => (c.payments || []).reduce((s, p) => s + num(p.amount), 0);
-const hasTotal = (c) => totalOf(c) > 0;
-const balanceOf = (c) => Math.max(0, totalOf(c) - paidOf(c));
+const paidOf = (c) => calcAccount(c).received;
+const hasTotal = (c) => calcAccount(c).gross > 0;
+const balanceOf = (c) => calcAccount(c).pending;
+const PAY_LABEL = { Unpaid: 'Unpaid', Partial: 'Partial', Paid: 'Paid ✓' };
 
 // ---------- Dukaan ka profile form (setup aur edit dono ke liye) ----------
 function ProfileForm({ initial, submitLabel, onSubmit }) {
@@ -192,8 +205,10 @@ export default function App() {
   // sheet: null | 'status:<id>' | 'pay:<id>'
   const [sheet, setSheet] = useState(null);
   const [lockOpen, setLockOpen] = useState(false);
-  const [payForm, setPayForm] = useState({ amount: '', date: '', note: '' });
+  const [payForm, setPayForm] = useState({ amount: '', date: '', note: '', method: 'Cash' });
+  const [payEditId, setPayEditId] = useState(null);
   const [payErr, setPayErr] = useState('');
+  const [reportMonth, setReportMonth] = useState(currentMonthKey);
 
   const [backupMeta, setBackupMeta] = useState(loadMeta);
   const fileInputRef = useRef(null);
@@ -233,7 +248,7 @@ export default function App() {
   }, [tab]);
 
   // ---------- Navigation (Android back button + upar wala wapas button) ----------
-  // Home = root. Customers / Backup / Settings = Home ke upar ek level. Form / Details = unke upar.
+  // Home = root. Customers / Hisaab / Backup / Settings = Home ke upar ek level. Form / Details = unke upar.
   useEffect(() => {
     window.history.replaceState({ tab: 'home', depth: 0 }, '');
     const onPop = (e) => {
@@ -256,7 +271,7 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  const isLevelOne = (t) => t === 'customers' || t === 'backup' || t === 'settings';
+  const isLevelOne = (t) => t === 'customers' || t === 'hisaab' || t === 'backup' || t === 'settings';
 
   const setTab = (next) => {
     if (next === 'home') {
@@ -386,14 +401,24 @@ export default function App() {
       return;
     }
     const total = Math.round(num(formData.totalAmount));
+    const disc = Math.round(num(formData.discount));
     const adv = Math.round(num(formData.advance));
-    if (total > 0 && adv > total) {
-      alert('Advance total raqam se zyada nahi ho sakta.');
+    if (disc > 0 && total <= 0) {
+      alert('Pehle total raqam likhein, phir discount.');
+      return;
+    }
+    if (disc > total) {
+      alert('Discount total raqam se zyada nahi ho sakta.');
+      return;
+    }
+    const net = total - disc;
+    if (total > 0 && adv > net) {
+      alert('Advance (discount ke baad wali raqam) se zyada nahi ho sakta.');
       return;
     }
     // eslint-disable-next-line no-unused-vars
-    const { advance, ...rest } = formData;
-    const base = { ...rest, totalAmount: total > 0 ? String(total) : '' };
+    const { advance, advanceMethod, ...rest } = formData;
+    const base = { ...rest, totalAmount: total > 0 ? String(total) : '', discount: disc > 0 ? String(disc) : '' };
     const now = Date.now();
     if (isEdit) {
       setCustomers((prev) =>
@@ -407,7 +432,10 @@ export default function App() {
         id: now.toString(),
         createdAt: new Date().toLocaleDateString('en-PK'),
         updatedAt: now,
-        payments: adv > 0 ? [{ id: now.toString(), date: todayISO(), amount: adv, note: 'Advance' }] : [],
+        payments:
+          adv > 0
+            ? [{ id: now.toString(), date: todayISO(), amount: adv, method: advanceMethod || 'Cash', note: 'Advance' }]
+            : [],
       };
       setCustomers((prev) => [newCustomer, ...prev]);
     }
@@ -459,9 +487,26 @@ export default function App() {
       setLockOpen(true);
       return;
     }
-    setPayForm({ amount: '', date: todayISO(), note: '' });
+    setPayEditId(null);
+    setPayForm({ amount: '', date: todayISO(), note: '', method: 'Cash' });
     setPayErr('');
     openSheet(`pay:${id}`);
+  };
+
+  const openEditPay = (customerId, p) => {
+    if (editsLocked) {
+      setLockOpen(true);
+      return;
+    }
+    setPayEditId(p.id);
+    setPayForm({
+      amount: String(num(p.amount)),
+      date: p.date || todayISO(),
+      note: p.note || '',
+      method: p.method || 'Cash',
+    });
+    setPayErr('');
+    openSheet(`pay:${customerId}`);
   };
 
   const savePayment = (id) => {
@@ -472,7 +517,9 @@ export default function App() {
       setPayErr('Raqam sahi likhein (0 se zyada).');
       return;
     }
-    const bal = balanceOf(c);
+    const editing = payEditId ? (c.payments || []).find((p) => p.id === payEditId) : null;
+    // Edit me is payment ki apni purani raqam wapas gin lete hain.
+    const bal = balanceOf(c) + (editing ? num(editing.amount) : 0);
     if (
       hasTotal(c) &&
       amt > bal &&
@@ -482,18 +529,20 @@ export default function App() {
     }
     const now = Date.now();
     setCustomers((prev) =>
-      prev.map((x) =>
-        x.id === id
-          ? {
-              ...x,
-              payments: [
-                ...(x.payments || []),
-                { id: String(now), date: payForm.date || todayISO(), amount: amt, note: payForm.note.trim() },
-              ],
-              updatedAt: now,
-            }
-          : x
-      )
+      prev.map((x) => {
+        if (x.id !== id) return x;
+        const entry = {
+          id: editing ? editing.id : String(now),
+          date: payForm.date || todayISO(),
+          amount: amt,
+          method: payForm.method || 'Cash',
+          note: payForm.note.trim(),
+        };
+        const payments = editing
+          ? (x.payments || []).map((p) => (p.id === editing.id ? { ...p, ...entry } : p))
+          : [...(x.payments || []), entry];
+        return { ...x, payments, updatedAt: now };
+      })
     );
     closeSheet();
   };
@@ -542,6 +591,36 @@ export default function App() {
     } catch (err) {
       if (err?.name === 'AbortError' || /cancel/i.test(err?.message || '')) return;
       shareAsText(c);
+    }
+  };
+
+  // ---------- Rasid aur yaad dehani ----------
+  const sendReceipt = async (c, p) => {
+    if (!p) {
+      alert('Is customer ki abhi koi payment nahi hai.');
+      return;
+    }
+    try {
+      await shareReceiptImage(c, p, profile);
+    } catch (err) {
+      if (err?.name === 'AbortError' || /cancel/i.test(err?.message || '')) return;
+      alert(`Rasid nahi ban saki: ${err?.message || ''}`);
+    }
+  };
+
+  const sendReminder = (c) => {
+    window.open(buildPhoneUrl(c.phone, reminderText(c, shopName)), '_blank');
+  };
+
+  const exportReportCsv = async (rows) => {
+    if (!rows.length) {
+      alert('Is mahine ka koi customer nahi hai.');
+      return;
+    }
+    try {
+      await downloadMonthlyCsv(rows, reportMonth);
+    } catch (err) {
+      alert(`CSV nahi ban saki: ${err?.message || ''}`);
     }
   };
 
@@ -643,11 +722,27 @@ export default function App() {
   const readyCount = customers.filter((c) => c.status === 'Ready').length;
 
   const withTotal = customers.filter(hasTotal);
-  const totalBaaki = withTotal.reduce((s, c) => s + balanceOf(c), 0);
-  const topBaaki = withTotal
-    .filter((c) => balanceOf(c) > 0)
-    .sort((a, b) => balanceOf(b) - balanceOf(a))
-    .slice(0, 5);
+  const totals = sumAccounts(customers);
+  const totalBaaki = totals.pending;
+  const baakiSorted = withTotal.filter((c) => balanceOf(c) > 0).sort((a, b) => balanceOf(b) - balanceOf(a));
+  const topBaaki = baakiSorted.slice(0, 5);
+  const readyUnpaid = customers
+    .filter((c) => c.status === 'Ready' && balanceOf(c) > 0)
+    .sort((a, b) => balanceOf(b) - balanceOf(a));
+  const receivedToday = receivedOnDate(customers, todayISO());
+  const receivedThisMonth = receivedInMonth(customers, currentMonthKey());
+  const recentPayments = customers
+    .flatMap((c) => (c.payments || []).map((p) => ({ c, p })))
+    .sort(
+      (x, y) =>
+        String(y.p.date || '').localeCompare(String(x.p.date || '')) || Number(y.p.id) - Number(x.p.id)
+    )
+    .slice(0, 8);
+
+  // Monthly report
+  const reportRows = customersOfMonth(customers, reportMonth);
+  const reportTotals = sumAccounts(reportRows);
+  const reportReceivedMonth = receivedInMonth(customers, reportMonth);
 
   const lastBackupTs = backupMeta.lastFileBackupAt || 0;
   const backupAgeMs = lastBackupTs ? Date.now() - lastBackupTs : Infinity;
@@ -677,6 +772,68 @@ export default function App() {
       {c.status} ▾
     </motion.span>
   );
+
+  const renderMoney = (c) => {
+    const a = calcAccount(c);
+    if (a.gross <= 0 && a.received <= 0) return null;
+    const st = a.status.toLowerCase();
+    return (
+      <div style={{ margin: '8px 0 2px' }}>
+        <div className="money-line" style={{ margin: 0 }}>
+          <span>
+            Total: {rs(a.netTotal)}
+            {a.discount > 0 && <span className="disc-line"> (chhoot {rs(a.discount)})</span>}
+            {' | '}Mila: {rs(a.received)}
+          </span>
+          {a.gross > 0 && <span className={`pay-badge pay-${st}`}>{PAY_LABEL[a.status]}</span>}
+        </div>
+        {a.gross > 0 && (
+          <>
+            <div className={`pay-progress ${st}`}>
+              <i style={{ width: `${a.pct}%` }} />
+            </div>
+            <div className="pay-text">
+              <span>{a.pct}% mila</span>
+              <span>{a.pending > 0 ? `Baaki ${rs(a.pending)}` : 'Poori raqam mil gayi'}</span>
+            </div>
+          </>
+        )}
+      </div>
+    );
+  };
+
+  const renderHisaabItem = (c) => {
+    const a = calcAccount(c);
+    return (
+      <div key={c.id} className="hisaab-item">
+        <div className="hisaab-row" onClick={() => openCustomerFromHome(c.id)}>
+          <span>
+            <b>{c.name}</b>
+            <small className="hisaab-sub">
+              {c.status} • Net {rs(a.netTotal)} • Mila {rs(a.received)}
+            </small>
+          </span>
+          <span className="amt">{rs(a.pending)}</span>
+        </div>
+        <div className="hisaab-actions">
+          <button type="button" className="btn btn-outline" onClick={() => openPay(c.id)}>
+            💰 Payment
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => sendReceipt(c, latestPayment(c))}
+            disabled={!(c.payments || []).length}
+          >
+            🧾 Rasid
+          </button>
+          <button type="button" className="btn btn-whatsapp" onClick={() => sendReminder(c)}>
+            🔔 Yaad dehani
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   const splash = showSplash ? (
     <div className="splash" aria-hidden="true">
@@ -786,7 +943,11 @@ export default function App() {
                       ? 'Profile aur Unlock'
                       : tab === 'customers'
                         ? 'Customers'
-                        : profile.tagline}
+                        : tab === 'hisaab'
+                          ? 'Hisaab / Wasooli'
+                          : tab === 'report'
+                            ? 'Monthly Report'
+                            : profile.tagline}
             </p>
             {tab === 'home' && (
               <div className="hdr-owner">
@@ -864,26 +1025,56 @@ export default function App() {
               </div>
             )}
 
-            {withTotal.length > 0 && (
+            {(withTotal.length > 0 || totals.received > 0) && (
               <div className={`bal-card ${totalBaaki > 0 ? 'due' : 'clear'}`}>
-                <div className="bal-title">💰 Kul Baaki Raqam</div>
-                <div className="bal-amount">{rs(totalBaaki)}</div>
-                {topBaaki.map((c) => (
-                  <div key={c.id} className="bal-row" onClick={() => openCustomerFromHome(c.id)}>
-                    <span>{c.name}</span>
-                    <strong>{rs(balanceOf(c))}</strong>
+                <div className="bal-title">💰 Hisaab / Wasooli</div>
+                <div className="hisaab-cards" style={{ marginTop: '8px' }}>
+                  <div className="hisaab-card recv">
+                    <b>{rs(receivedToday)}</b>
+                    <span>Aaj wasool</span>
                   </div>
-                ))}
-                {topBaaki.length > 0 && (
-                  <button
-                    type="button"
-                    className="btn btn-outline"
-                    style={{ width: '100%', marginTop: '8px' }}
-                    onClick={() => openCustomersFiltered('Baaki')}
-                  >
-                    Sab baaki wale dekhein
-                  </button>
+                  <div className="hisaab-card recv">
+                    <b>{rs(receivedThisMonth)}</b>
+                    <span>Is mahine wasool</span>
+                  </div>
+                  <div className="hisaab-card pend">
+                    <b>{rs(totalBaaki)}</b>
+                    <span>Kul baaki</span>
+                  </div>
+                </div>
+
+                {readyUnpaid.length > 0 && (
+                  <>
+                    <div className="hisaab-sub-title">✅ Ready hai, wasooli baaki ({readyUnpaid.length})</div>
+                    {readyUnpaid.slice(0, 5).map((c) => (
+                      <div key={c.id} className="bal-row" onClick={() => openCustomerFromHome(c.id)}>
+                        <span>{c.name}</span>
+                        <strong>{rs(balanceOf(c))}</strong>
+                      </div>
+                    ))}
+                  </>
                 )}
+
+                {topBaaki.length > 0 && (
+                  <>
+                    <div className="hisaab-sub-title">Sab se zyada baaki</div>
+                    {topBaaki.map((c) => (
+                      <div key={c.id} className="bal-row" onClick={() => openCustomerFromHome(c.id)}>
+                        <span>{c.name}</span>
+                        <strong>{rs(balanceOf(c))}</strong>
+                      </div>
+                    ))}
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  style={{ width: '100%', marginTop: '8px' }}
+                  onClick={() => setTab('hisaab')}
+                >
+                  📒 Poora Hisaab dekhein
+                </button>
               </div>
             )}
 
@@ -1007,19 +1198,7 @@ export default function App() {
                       {renderBadge(c)}
                     </div>
 
-                    {(hasTotal(c) || paidOf(c) > 0) && (
-                      <div className="money-line">
-                        <span>
-                          Total: {rs(totalOf(c))} | Mila: {rs(paidOf(c))}
-                        </span>
-                        {hasTotal(c) &&
-                          (balanceOf(c) > 0 ? (
-                            <span className="chip chip-baaki">Baaki {rs(balanceOf(c))}</span>
-                          ) : (
-                            <span className="chip chip-paid">Paid ✓</span>
-                          ))}
-                      </div>
-                    )}
+                    {renderMoney(c)}
 
                     <div className="measure-preview sd" lang="sd" dir="rtl">
                       <div><strong>{S.kameez} {S.length}:</strong> {c.kameezLength || '-'}</div>
@@ -1050,8 +1229,18 @@ export default function App() {
                     </div>
                     <div className="btn-row">
                       <button type="button" className="btn btn-outline" onClick={() => openPay(c.id)}>
-                        💰 Payment add karein
+                        💰 Payment
                       </button>
+                      {(c.payments || []).length > 0 && (
+                        <button type="button" className="btn btn-outline" onClick={() => sendReceipt(c, latestPayment(c))}>
+                          🧾 Rasid
+                        </button>
+                      )}
+                      {balanceOf(c) > 0 && (
+                        <button type="button" className="btn btn-whatsapp" onClick={() => sendReminder(c)}>
+                          🔔 Yaad dehani
+                        </button>
+                      )}
                     </div>
                   </motion.div>
                 ))}
@@ -1120,21 +1309,40 @@ export default function App() {
                   <label>Total Raqam (Rs)</label>
                   <input type="tel" inputMode="numeric" name="totalAmount" placeholder="Maslan: 4500" value={formData.totalAmount} onChange={handleChange} />
                 </div>
-                {formData.id ? (
-                  <div className="form-group">
-                    <label>Payments</label>
-                    <div className="muted" style={{ marginTop: '10px' }}>Customers page par &quot;Payment add karein&quot; dabayein</div>
-                  </div>
-                ) : (
+                <div className="form-group">
+                  <label>Discount / Chhoot (Rs)</label>
+                  <input type="tel" inputMode="numeric" name="discount" placeholder="Maslan: 200" value={formData.discount} onChange={handleChange} />
+                </div>
+              </div>
+              {num(formData.totalAmount) > 0 && (
+                <div className="muted" style={{ marginTop: '-4px' }}>
+                  Net (chhoot ke baad): <strong>{rs(Math.max(0, num(formData.totalAmount) - num(formData.discount)))}</strong>
+                </div>
+              )}
+              {formData.id ? (
+                <div className="form-group">
+                  <label>Payments</label>
+                  <div className="muted">Customers page par &quot;Payment&quot; dabayein</div>
+                </div>
+              ) : (
+                <div className="form-grid">
                   <div className="form-group">
                     <label>Advance Mila (Rs)</label>
                     <input type="tel" inputMode="numeric" name="advance" placeholder="Maslan: 1000" value={formData.advance} onChange={handleChange} />
                   </div>
-                )}
-              </div>
+                  <div className="form-group">
+                    <label>Advance Tareeqa</label>
+                    <select name="advanceMethod" value={formData.advanceMethod} onChange={handleChange}>
+                      {PAY_METHODS.map((m) => (
+                        <option key={m} value={m}>{m}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
 
               <div className="section-title sd" lang="sd" dir="rtl">{S.kameezTitle}</div>
-              <div className="form-grid">
+              <div className="form-vertical">
                 {[
                   ['kameezLength', S.length, '38'],
                   ['chest', S.chest, '22'],
@@ -1160,7 +1368,7 @@ export default function App() {
               </div>
 
               <div className="section-title sd" lang="sd" dir="rtl">{S.shalwarTitle}</div>
-              <div className="form-grid">
+              <div className="form-vertical">
                 {[
                   ['shalwarLength', S.length, '39'],
                   ['pancha', S.pancha, '8'],
@@ -1217,35 +1425,80 @@ export default function App() {
               </div>
 
               <div className="section-title">Payment / Hisaab</div>
-              <div className="pay-sum">
-                <div>
-                  Total
-                  <strong>{hasTotal(selectedCustomer) ? rs(totalOf(selectedCustomer)) : '-'}</strong>
-                </div>
-                <div>
-                  Mila
-                  <strong>{rs(paidOf(selectedCustomer))}</strong>
-                </div>
-                <div className={balanceOf(selectedCustomer) > 0 ? 'due' : ''}>
-                  Baaki
-                  <strong>{hasTotal(selectedCustomer) ? rs(balanceOf(selectedCustomer)) : '-'}</strong>
-                </div>
-              </div>
+              {(() => {
+                const a = calcAccount(selectedCustomer);
+                const st = a.status.toLowerCase();
+                return (
+                  <>
+                    <div className="pay-sum">
+                      <div>
+                        Total
+                        <strong>{a.gross > 0 ? rs(a.gross) : '-'}</strong>
+                      </div>
+                      {a.discount > 0 && (
+                        <div>
+                          Chhoot
+                          <strong>{rs(a.discount)}</strong>
+                        </div>
+                      )}
+                      {a.discount > 0 && (
+                        <div>
+                          Net
+                          <strong>{rs(a.netTotal)}</strong>
+                        </div>
+                      )}
+                      <div>
+                        Mila
+                        <strong>{rs(a.received)}</strong>
+                      </div>
+                      <div className={a.pending > 0 ? 'due' : ''}>
+                        Baaki
+                        <strong>{a.gross > 0 ? rs(a.pending) : '-'}</strong>
+                      </div>
+                    </div>
+                    {a.gross > 0 && (
+                      <>
+                        <div className={`pay-progress ${st}`}>
+                          <i style={{ width: `${a.pct}%` }} />
+                        </div>
+                        <div className="pay-text" style={{ marginBottom: '6px' }}>
+                          <span>{a.pct}% mila</span>
+                          <span className={`pay-badge pay-${st}`}>{PAY_LABEL[a.status]}</span>
+                        </div>
+                      </>
+                    )}
+                  </>
+                );
+              })()}
               {(selectedCustomer.payments || []).map((p) => (
                 <div className="pay-row" key={p.id}>
                   <span>
                     {p.date} • <strong>{rs(num(p.amount))}</strong>
+                    {p.method ? ` • ${p.method}` : ''}
                     {p.note ? ` • ${p.note}` : ''}
                   </span>
-                  <button type="button" className="pay-del" onClick={() => deletePayment(selectedCustomer.id, p.id)}>
-                    🗑
-                  </button>
+                  <span className="pay-actions">
+                    <button type="button" className="pay-btn" onClick={() => openEditPay(selectedCustomer.id, p)} aria-label="Edit payment">
+                      ✏️
+                    </button>
+                    <button type="button" className="pay-btn" onClick={() => sendReceipt(selectedCustomer, p)} aria-label="Rasid">
+                      🧾
+                    </button>
+                    <button type="button" className="pay-del" onClick={() => deletePayment(selectedCustomer.id, p.id)} aria-label="Delete payment">
+                      🗑
+                    </button>
+                  </span>
                 </div>
               ))}
               <div className="btn-row">
                 <button type="button" className="btn btn-outline" onClick={() => openPay(selectedCustomer.id)}>
                   💰 Payment add karein
                 </button>
+                {balanceOf(selectedCustomer) > 0 && (
+                  <button type="button" className="btn btn-whatsapp" onClick={() => sendReminder(selectedCustomer)}>
+                    🔔 Yaad dehani
+                  </button>
+                )}
               </div>
 
               <div className="section-title sd" lang="sd" dir="rtl">{S.fullKameez}</div>
@@ -1288,6 +1541,199 @@ export default function App() {
                   Delete
                 </button>
               </div>
+            </div>
+          </motion.div>
+        )}
+
+        {tab === 'hisaab' && (
+          <motion.div
+            key="hisaab"
+            initial={{ opacity: 0, x: -12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 12 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
+            className="content"
+          >
+            <div className="hisaab-cards">
+              <div className="hisaab-card recv">
+                <b>{rs(totals.received)}</b>
+                <span>Total Received</span>
+              </div>
+              <div className="hisaab-card pend">
+                <b>{rs(totals.pending)}</b>
+                <span>Total Pending</span>
+              </div>
+              <div className="hisaab-card disc">
+                <b>{rs(totals.discount)}</b>
+                <span>Total Discount</span>
+              </div>
+            </div>
+            <div className="hisaab-cards two">
+              <div className="hisaab-card recv">
+                <b>{rs(receivedToday)}</b>
+                <span>Aaj wasool</span>
+              </div>
+              <div className="hisaab-card recv">
+                <b>{rs(receivedThisMonth)}</b>
+                <span>Is mahine wasool</span>
+              </div>
+            </div>
+
+            <div className="card">
+              <div className="section-title" style={{ marginTop: 0 }}>
+                ✅ Ready hai, wasooli baaki ({readyUnpaid.length})
+              </div>
+              {readyUnpaid.length === 0 ? (
+                <div className="muted">Koi nahi.</div>
+              ) : (
+                readyUnpaid.map(renderHisaabItem)
+              )}
+            </div>
+
+            <div className="card">
+              <div className="section-title" style={{ marginTop: 0 }}>
+                Sab se zyada baaki
+              </div>
+              {baakiSorted.length === 0 ? (
+                <div className="muted">Koi baaki raqam nahi.</div>
+              ) : (
+                baakiSorted.slice(0, 10).map(renderHisaabItem)
+              )}
+            </div>
+
+            <div className="card">
+              <div className="section-title" style={{ marginTop: 0 }}>
+                Haal ki payments
+              </div>
+              {recentPayments.length === 0 ? (
+                <div className="muted">Abhi koi payment nahi.</div>
+              ) : (
+                recentPayments.map(({ c, p }) => (
+                  <div className="pay-row" key={`${c.id}-${p.id}`}>
+                    <span>
+                      <strong>{c.name}</strong> • {rs(num(p.amount))}
+                      <small className="hisaab-sub">
+                        {p.date}
+                        {p.method ? ` • ${p.method}` : ''}
+                        {p.note ? ` • ${p.note}` : ''}
+                      </small>
+                    </span>
+                    <span className="pay-actions">
+                      <button type="button" className="pay-btn" onClick={() => openEditPay(c.id, p)} aria-label="Edit payment">
+                        ✏️
+                      </button>
+                      <button type="button" className="pay-btn" onClick={() => sendReceipt(c, p)} aria-label="Rasid">
+                        🧾
+                      </button>
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <button type="button" className="btn btn-primary" onClick={() => setTab('report')}>
+              📊 Monthly Report
+            </button>
+          </motion.div>
+        )}
+
+        {tab === 'report' && (
+          <motion.div
+            key="report"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+            className="content"
+          >
+            <div className="report-bar no-print">
+              <input
+                type="month"
+                value={reportMonth}
+                onChange={(e) => e.target.value && setReportMonth(e.target.value)}
+              />
+            </div>
+
+            <div className="report-print">
+              <h2 className="print-title">
+                {shopName} — Monthly Report ({monthLabel(reportMonth)})
+              </h2>
+
+              <div className="hisaab-cards">
+                <div className="hisaab-card">
+                  <b>{reportRows.length}</b>
+                  <span>Customers</span>
+                </div>
+                <div className="hisaab-card">
+                  <b>{rs(reportTotals.netTotal)}</b>
+                  <span>Net Total</span>
+                </div>
+                <div className="hisaab-card pend">
+                  <b>{rs(reportTotals.pending)}</b>
+                  <span>Baaki</span>
+                </div>
+              </div>
+              <div className="muted">
+                Is mahine ki wasooli (sab customers se): <strong>{rs(reportReceivedMonth)}</strong>
+              </div>
+
+              {reportRows.length === 0 ? (
+                <div className="card" style={{ textAlign: 'center', color: '#64748b' }}>
+                  Is mahine koi customer add nahi hua.
+                </div>
+              ) : (
+                <div className="report-table-wrap">
+                  <table className="report-table">
+                    <thead>
+                      <tr>
+                        <th>Customer</th>
+                        <th>Gross</th>
+                        <th>Chhoot</th>
+                        <th>Net</th>
+                        <th>Mila</th>
+                        <th>Baaki</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {reportRows.map((c) => {
+                        const a = calcAccount(c);
+                        return (
+                          <tr key={c.id}>
+                            <td>{c.name}</td>
+                            <td>{rs(a.gross)}</td>
+                            <td>{rs(a.discount)}</td>
+                            <td>{rs(a.netTotal)}</td>
+                            <td>{rs(a.received)}</td>
+                            <td>{rs(a.pending)}</td>
+                            <td>{a.status}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td>Total</td>
+                        <td>{rs(reportTotals.gross)}</td>
+                        <td>{rs(reportTotals.discount)}</td>
+                        <td>{rs(reportTotals.netTotal)}</td>
+                        <td>{rs(reportTotals.received)}</td>
+                        <td>{rs(reportTotals.pending)}</td>
+                        <td />
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            <div className="btn-row no-print">
+              <button type="button" className="btn btn-outline" onClick={() => exportReportCsv(reportRows)}>
+                📥 Excel / CSV
+              </button>
+              <button type="button" className="btn btn-outline" onClick={printReport}>
+                🖨️ Print / PDF
+              </button>
             </div>
           </motion.div>
         )}
@@ -1420,6 +1866,14 @@ export default function App() {
           </button>
           <button
             type="button"
+            className={`nav-btn ${tab === 'hisaab' || tab === 'report' ? 'active' : ''}`}
+            onClick={() => setTab('hisaab')}
+          >
+            <span className="nav-ico">📒</span>
+            <span>Hisaab</span>
+          </button>
+          <button
+            type="button"
             className={`nav-btn ${tab === 'backup' ? 'active' : ''}`}
             onClick={() => setTab('backup')}
           >
@@ -1482,7 +1936,7 @@ export default function App() {
               transition={{ type: 'spring', stiffness: 380, damping: 36 }}
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="sheet-title">💰 Payment add karein</div>
+              <div className="sheet-title">{payEditId ? '✏️ Payment edit karein' : '💰 Payment add karein'}</div>
               <div className="sheet-sub">
                 {payCustomer.name}
                 {hasTotal(payCustomer) ? ` • Baaki: ${rs(balanceOf(payCustomer))}` : ''}
@@ -1496,6 +1950,21 @@ export default function App() {
                   value={payForm.amount}
                   onChange={(e) => setPayForm((p) => ({ ...p, amount: e.target.value }))}
                 />
+              </div>
+              <div className="form-group">
+                <label>Tareeqa (Method)</label>
+                <div className="method-chips">
+                  {PAY_METHODS.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className={`method-chip ${payForm.method === m ? 'on' : ''}`}
+                      onClick={() => setPayForm((p) => ({ ...p, method: m }))}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="form-group">
                 <label>Tareekh</label>
@@ -1516,7 +1985,7 @@ export default function App() {
               </div>
               {payErr && <div className="field-error" style={{ marginBottom: '8px' }}>{payErr}</div>}
               <button type="button" className="btn btn-primary" onClick={() => savePayment(payCustomer.id)}>
-                Payment Save Karein
+                {payEditId ? 'Tabdeeli Save Karein' : 'Payment Save Karein'}
               </button>
               <button type="button" className="sheet-cancel" onClick={() => closeSheet()}>
                 Cancel

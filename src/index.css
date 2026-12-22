@@ -565,3 +565,118 @@ select.sd {
   from { opacity: 1; visibility: visible; }
   to { opacity: 0; visibility: hidden; }
 }
+
+
+/* ---------- Read-only field (Add ki date) ---------- */
+.form-group input[readonly] {
+  background: #f1f5f9;
+  color: #475569;
+}
+input[type='date'] {
+  min-height: 42px;
+}
+
+
+/* ---------- Slip jaisa form (Design B) ---------- */
+.slip {
+  background: #f4efe3;
+  min-height: 70vh;
+}
+.slip-head {
+  font-size: 1.05rem;
+  margin: 0 0 10px;
+  color: #065f46;
+}
+.slip-box {
+  background: #fffdf7;
+  border: 2px solid #065f46;
+  border-radius: 14px;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+.slip-title {
+  margin: 0;
+  padding: 8px 14px;
+  background: #d1fae5;
+  color: #065f46;
+  font-weight: 700;
+  font-size: 1rem;
+  direction: rtl;
+  text-align: right;
+}
+.slip-row {
+  display: flex;
+  direction: rtl;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 14px;
+  min-height: 48px;
+  border-bottom: 1px dashed #cfc5ab;
+}
+.slip-row b {
+  flex: 0 0 104px;
+  font-size: 0.95rem;
+  color: #334155;
+}
+.slip-row input,
+.slip-row select {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  padding: 0 6px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #047857;
+  direction: ltr;
+  text-align: left;
+  font-family: 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Segoe UI', sans-serif;
+}
+.slip-row select {
+  direction: rtl;
+  text-align: right;
+  padding: 0 10px;
+  background: #ecfdf5;
+}
+.slip-row input[readonly] {
+  color: #475569;
+}
+.slip-row input:focus,
+.slip-row select:focus {
+  outline: 2px solid #047857;
+  background: #ecfdf5;
+}
+.quick-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  direction: rtl;
+  padding: 10px 14px;
+}
+.tag-chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid #065f46;
+  border-radius: 999px;
+  background: #fffdf7;
+  color: #065f46;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tag-chip.on {
+  background: #065f46;
+  color: #ffffff;
+}
+.tag-chip.new {
+  border-style: dashed;
+}
+.tag-hint {
+  padding: 0 14px 12px;
+  font-size: 0.78rem;
+  color: #475569;
+}
