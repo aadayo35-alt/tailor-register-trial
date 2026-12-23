@@ -331,3 +331,26 @@ html, body { background: #F4F8F5; color: #26352E; }
   box-shadow: none;
   outline: none;
 }
+
+/* ---------- Aasaan form ---------- */
+.app-container { overflow-x: clip; }
+.lang-row, .choices, .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.choices { flex: 1; margin: 4px 0; }
+.choices .method-chip, .lang-row .method-chip { min-height: 44px; font-size: 0.95rem; }
+.frac { min-width: 34px; height: 40px; border: 1px solid #DCE8E0; border-radius: 8px; background: #E6F5ED; color: #075B46; font-size: 1.05rem; }
+.steps button { flex: 1; padding: 10px 4px; border: 0; border-bottom: 4px solid #DCE8E0; background: none; color: #64746C; font-weight: 700; }
+.steps button.on { border-color: #0B7958; color: #075B46; }
+.step-bar { position: sticky; bottom: calc(66px + var(--nav-gap)); z-index: 15; display: flex; gap: 8px; padding: 8px 0; background: #F4F8F5; }
+.step-bar .btn { flex: 1; min-height: 52px; font-size: 1.05rem; }
+html:not([data-lang='sd']) .slip-row,
+html:not([data-lang='sd']) .slip-title,
+html:not([data-lang='sd']) .slip .sd { direction: ltr; text-align: left; }
+
+.undo-bar { position: fixed; left: 12px; right: 12px; max-width: 456px; margin: 0 auto; bottom: calc(70px + var(--nav-gap)); z-index: 40; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #FFFFFF; border: 2px solid #0B7958; border-radius: 12px; }
+.undo-bar span { flex: 1; }
+.undo-bar .btn { flex: 0 0 auto; width: auto; }
+
+.step-bar { position: static; }
+.hdr-gear { margin-left: 0; margin-inline-start: auto; }
+html[dir='rtl'] .back-btn { transform: scaleX(-1); }
+html:not([data-lang='sd']) [dir='rtl'], html:not([data-lang='sd']) label.sd { direction: ltr; text-align: left; }

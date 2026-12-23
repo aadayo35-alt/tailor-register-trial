@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import './index.css';
 import './extra.css';
 import { S, SINDHI_TAGS } from './sindhi';
+import { tr, lang, LANGS, setLang } from './lang';
 import { buildDetails } from './details';
 import { orderISO } from './report';
 import { syncReminders } from './notifications';
@@ -48,8 +49,11 @@ const loadTags = () => {
 const splitLine = (line) => line.split('،').map((t) => t.trim()).filter(Boolean);
 const hasTag = (notes, tag) => String(notes || '').split('\n').some((l) => splitLine(l).includes(tag));
 
+const COMMON_TAGS = ['فوري آرڊر', 'سادو سوٽ', 'لوز فٽ', 'سلم فٽ', 'ڪپڙو گراهڪ جو', 'شادي جو سوٽ', 'عيد آرڊر', 'ٻيهر چيڪ ڪريو'];
+
 function QuickTags({ notes, onChange }) {
   const [custom, setCustom] = useState(loadTags);
+  const [all, setAll] = useState(false);
   const timer = useRef(null);
   const longPressed = useRef(false);
 
@@ -96,10 +100,10 @@ function QuickTags({ notes, onChange }) {
   return (
     <>
       <div className="quick-tags sd" lang="sd">
-        {[...SINDHI_TAGS, ...custom].map((tag) => (
+        {[...SINDHI_TAGS.filter((t) => all || COMMON_TAGS.includes(t) || hasTag(notes, t)), ...custom].map((tag) => (
+          <span key={tag}>
           <button
             type="button"
-            key={tag}
             className={`tag-chip ${hasTag(notes, tag) ? 'on' : ''}`}
             onPointerDown={() => startPress(tag)}
             onPointerUp={stopPress}
@@ -113,7 +117,12 @@ function QuickTags({ notes, onChange }) {
           >
             {tag}
           </button>
+          {custom.includes(tag) && (
+            <button type="button" className="frac" onClick={() => window.confirm(`"${tag}" ✕ ؟`) && store(custom.filter((t) => t !== tag))}>✕</button>
+          )}
+          </span>
         ))}
+        <button type="button" className="tag-chip new" onClick={() => setAll(!all)}>{all ? '−' : S.more}</button>
         <button type="button" className="tag-chip new" onClick={addTag}>
           {S.newTag}
         </button>
@@ -174,8 +183,8 @@ const cardVariants = {
 };
 
 const STATUS_OPTIONS = [
-  { value: 'Pending', label: '⏳ Pending' },
-  { value: 'Ready', label: '✅ Ready' },
+  { value: 'Pending', label: tr('⏳ Pending') },
+  { value: 'Ready', label: tr('✅ Ready') },
 ];
 
 const FILTERS = ['All', 'Pending', 'Ready', 'Baaki'];
@@ -207,10 +216,10 @@ const daysLeft = (iso) => {
 };
 
 const dueLabel = (n) => {
-  if (n < 0) return `Late (${Math.abs(n)} din)`;
-  if (n === 0) return 'Aaj';
-  if (n === 1) return 'Kal';
-  return `${n} din baqi`;
+  if (n < 0) return tr('Late ({n} din)', { n: Math.abs(n) });
+  if (n === 0) return tr('Aaj');
+  if (n === 1) return tr('Kal');
+  return tr('{n} din baqi', { n });
 };
 
 // ---------- Paise ka hisaab ----------
@@ -223,7 +232,7 @@ const todayISO = () => {
 const paidOf = (c) => calcAccount(c).received;
 const hasTotal = (c) => calcAccount(c).gross > 0;
 const balanceOf = (c) => calcAccount(c).pending;
-const PAY_LABEL = { Unpaid: 'Unpaid', Partial: 'Partial', Paid: 'Paid ✓' };
+const PAY_LABEL = { Unpaid: tr('Unpaid'), Partial: tr('Partial'), Paid: tr('Paid ✓') };
 
 // ---------- Dukaan ka profile form (setup aur edit dono ke liye) ----------
 function ProfileForm({ initial, submitLabel, onSubmit }) {
@@ -253,26 +262,26 @@ function ProfileForm({ initial, submitLabel, onSubmit }) {
   return (
     <form onSubmit={submit}>
       <div className="form-group">
-        <label>Dukaan Ka Naam *</label>
-        <input type="text" name="shopName" placeholder="Maslan: Al-Madina Tailors" value={f.shopName} onChange={change} />
+        <label>{tr('Dukaan Ka Naam *')}</label>
+        <input type="text" name="shopName" placeholder={tr('Maslan: Al-Madina Tailors')} value={f.shopName} onChange={change} />
         {errors.shopName && <div className="field-error">{errors.shopName}</div>}
       </div>
       <div className="form-group">
-        <label>Maalik Ka Naam *</label>
-        <input type="text" name="ownerName" placeholder="Maslan: Ustad Ali" value={f.ownerName} onChange={change} />
+        <label>{tr('Maalik Ka Naam *')}</label>
+        <input type="text" name="ownerName" placeholder={tr('Maslan: Ustad Ali')} value={f.ownerName} onChange={change} />
         {errors.ownerName && <div className="field-error">{errors.ownerName}</div>}
       </div>
       <div className="form-group">
-        <label>Mobile Number *</label>
+        <label>{tr('Mobile Number *')}</label>
         <input type="tel" name="phone" placeholder="0300-1234567" value={f.phone} onChange={change} />
         {errors.phone && <div className="field-error">{errors.phone}</div>}
       </div>
       <div className="form-group">
-        <label>Shehar / Address</label>
-        <input type="text" name="city" placeholder="Maslan: Larkana" value={f.city} onChange={change} />
+        <label>{tr('Shehar / Address')}</label>
+        <input type="text" name="city" placeholder={tr('Maslan: Larkana')} value={f.city} onChange={change} />
       </div>
       <div className="form-group">
-        <label>Tagline (optional)</label>
+        <label>{tr('Tagline (optional)')}</label>
         <input type="text" name="tagline" value={f.tagline} onChange={change} />
       </div>
       <button type="submit" className="btn btn-primary">
@@ -289,6 +298,7 @@ export default function App() {
   const [profile, setProfile] = useState(loadProfile);
   const [license, setLicense] = useState(getLicense);
 
+  const [step, setStep] = useState(1);
   const [tab, setTabRaw] = useState('home'); // home | customers | form | details | backup | settings
   const depthRef = useRef(0);
   const pendingRef = useRef(null);
@@ -472,6 +482,8 @@ export default function App() {
     syncReminders(customers);
   }, [customers, loaded]);
 
+  useEffect(() => setStep(1), [tab]);
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -488,8 +500,10 @@ export default function App() {
 
   const handleSave = (e) => {
     e.preventDefault();
+    const sizes = ['kameezLength', 'sleeves', 'patti', 'chest', 'wekar', 'collar', 'shalwarLength', 'pancha'];
+    if (sizes.some((k) => parseFloat(formData[k]) > 80) && !window.confirm(tr('Ye naap bohat bara lag raha hai. Phir bhi save karein?'))) return;
     if (!formData.name.trim()) {
-      alert('Customer ka naam likhna zaroori hai.');
+      alert(tr('Customer ka naam likhna zaroori hai.'));
       return;
     }
     const isEdit = Boolean(formData.id);
@@ -501,16 +515,16 @@ export default function App() {
     const disc = Math.round(num(formData.discount));
     const adv = Math.round(num(formData.advance));
     if (disc > 0 && total <= 0) {
-      alert('Pehle total raqam likhein, phir discount.');
+      alert(tr('Pehle total raqam likhein, phir discount.'));
       return;
     }
     if (disc > total) {
-      alert('Discount total raqam se zyada nahi ho sakta.');
+      alert(tr('Discount total raqam se zyada nahi ho sakta.'));
       return;
     }
     const net = total - disc;
     if (total > 0 && adv > net) {
-      alert('Advance (discount ke baad wali raqam) se zyada nahi ho sakta.');
+      alert(tr('Advance (discount ke baad wali raqam) se zyada nahi ho sakta.'));
       return;
     }
     // eslint-disable-next-line no-unused-vars
@@ -556,12 +570,20 @@ export default function App() {
     setTab('form');
   };
 
+  const [deleted, setDeleted] = useState(null);
+  useEffect(() => {
+    if (!deleted) return undefined;
+    const timer = setTimeout(() => setDeleted(null), 10000);
+    return () => clearTimeout(timer);
+  }, [deleted]);
+
   const handleDelete = (id) => {
     if (editsLocked) {
       setLockOpen(true);
       return;
     }
-    if (window.confirm('Kya aap waqai is customer ka record delete karna chahte hain?')) {
+    if (window.confirm(tr('Kya aap waqai is customer ka record delete karna chahte hain?'))) {
+      setDeleted(customers.find((c) => c.id === id) || null);
       setCustomers((prev) => prev.filter((c) => c.id !== id));
       if (selectedId === id) {
         setSelectedId(null);
@@ -618,7 +640,7 @@ export default function App() {
     if (!c) return;
     const amt = Math.round(num(payForm.amount));
     if (amt <= 0) {
-      setPayErr('Raqam sahi likhein (0 se zyada).');
+      setPayErr(tr('Raqam sahi likhein (0 se zyada).'));
       return;
     }
     const editing = payEditId ? (c.payments || []).find((p) => p.id === payEditId) : null;
@@ -627,7 +649,7 @@ export default function App() {
     if (
       hasTotal(c) &&
       amt > bal &&
-      !window.confirm(`Baaki sirf ${rs(bal)} hai, aap ${rs(amt)} likh rahe hain. Phir bhi save karein?`)
+      !window.confirm(tr('Baaki sirf {bal} hai, aap {amt} likh rahe hain. Phir bhi save karein?', { bal: rs(bal), amt: rs(amt) }))
     ) {
       return;
     }
@@ -656,7 +678,7 @@ export default function App() {
       setLockOpen(true);
       return;
     }
-    if (!window.confirm('Ye payment delete karein?')) return;
+    if (!window.confirm(tr('Ye payment delete karein?'))) return;
     setCustomers((prev) =>
       prev.map((x) =>
         x.id === customerId
@@ -699,14 +721,14 @@ export default function App() {
   // ---------- Rasid aur yaad dehani ----------
   const sendReceipt = async (c, p) => {
     if (!p) {
-      alert('Is customer ki abhi koi payment nahi hai.');
+      alert(tr('Is customer ki abhi koi payment nahi hai.'));
       return;
     }
     try {
       await shareReceiptImage(c, p, profile);
     } catch (err) {
       if (err?.name === 'AbortError' || /cancel/i.test(err?.message || '')) return;
-      alert(`Rasid nahi ban saki: ${err?.message || ''}`);
+      alert(tr('Rasid nahi ban saki'));
     }
   };
 
@@ -716,20 +738,20 @@ export default function App() {
 
   const exportReportCsv = async (rows) => {
     if (!rows.length) {
-      alert('Is mahine ka koi customer nahi hai.');
+      alert(tr('Is mahine ka koi customer nahi hai.'));
       return;
     }
     try {
       await downloadMonthlyCsv(rows, reportMonth);
     } catch (err) {
-      alert(`CSV nahi ban saki: ${err?.message || ''}`);
+      alert(tr('CSV nahi ban saki'));
     }
   };
 
   // ---------- File backup ----------
   const exportFile = async () => {
     if (customers.length === 0) {
-      setFileMsg({ msg: 'Abhi koi customer nahi hai.', error: true });
+      setFileMsg({ msg: tr('Abhi koi customer nahi hai.'), error: true });
       return;
     }
     try {
@@ -738,16 +760,16 @@ export default function App() {
       const saved =
         how === 'downloaded' ||
         window.confirm(
-          'Kya backup file Google Drive ya phone me save ho gayi?\n\nOK = Haan, save ho gayi\nCancel = Nahi'
+          tr('Kya backup file Google Drive ya phone me save ho gayi?')
         );
       if (saved) {
         updateMeta({ lastFileBackupAt: Date.now() });
-        setFileMsg({ msg: '✅ Backup mukammal. Home par backup ki tareekh update ho gayi.', error: false });
+        setFileMsg({ msg: tr('✅ Backup mukammal. Home par backup ki tareekh update ho gayi.'), error: false });
       } else {
-        setFileMsg({ msg: 'Backup save nahi hua. Dobara try karein.', error: true });
+        setFileMsg({ msg: tr('Backup save nahi hua. Dobara try karein.'), error: true });
       }
     } catch (err) {
-      setFileMsg({ msg: `Backup nahi ban saka: ${err?.message}`, error: true });
+      setFileMsg({ msg: tr('Backup nahi ban saka'), error: true });
     }
   };
 
@@ -758,9 +780,9 @@ export default function App() {
     try {
       const res = await readBackupFile(file);
       setCustomers((prev) => mergeCustomers(prev, res.customers));
-      setFileMsg({ msg: `✅ ${res.customers.length} customers ka data wapas aa gaya.`, error: false });
+      setFileMsg({ msg: `✅ ${tr('{n} customers ka data wapas aa gaya.', { n: res.customers.length })}`, error: false });
     } catch (err) {
-      setFileMsg({ msg: err?.message || 'Restore nahi ho saka', error: true });
+      setFileMsg({ msg: err?.message || tr('Restore nahi ho saka'), error: true });
     }
   };
 
@@ -777,12 +799,12 @@ export default function App() {
         setProfile(saveProfile(p));
       } else {
         setSetupMsg({
-          msg: `✅ ${res.customers.length} customers wapas aa gaye. Is backup me dukaan ka profile nahi tha, neeche profile bharein.`,
+          msg: tr('Data wapas aa gayi, neeche profile bharein.'),
           error: false,
         });
       }
     } catch (err) {
-      setSetupMsg({ msg: err?.message || 'Restore nahi ho saka', error: true });
+      setSetupMsg({ msg: err?.message || tr('Restore nahi ho saka'), error: true });
     }
   };
 
@@ -791,17 +813,17 @@ export default function App() {
     if (tryUnlock(codeInput)) {
       setLicense(getLicense());
       setCodeInput('');
-      setUnlockMsg({ msg: '✅ Unlock ho gaya. Ab customers ki koi limit nahi.', error: false });
+      setUnlockMsg({ msg: tr('✅ Unlock ho gaya. Ab customers ki koi limit nahi.'), error: false });
     } else {
       setUnlockMsg({
-        msg: 'Code sahi nahi hai. Device ID dobara bhej kar naya code mangwayein.',
+        msg: tr('Code sahi nahi hai. Device ID dobara bhej kar naya code mangwayein.'),
         error: true,
       });
     }
   };
 
   const shareDeviceId = () => {
-    const text = `Mera Device ID: ${license.installId}`;
+    const text = `${tr('Mera Device ID')}: ${license.installId}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
   };
 
@@ -869,7 +891,7 @@ export default function App() {
       whileTap={{ scale: 0.92 }}
       className={`badge ${c.status === 'Ready' ? 'badge-ready' : 'badge-pending'}`}
       onClick={() => openStatus(c.id)}
-      title="Status chunne ke liye tap karein"
+      title={tr('Status chunne ke liye tap karein')}
     >
       {c.status} ▾
     </motion.span>
@@ -884,8 +906,8 @@ export default function App() {
         <div className="money-line" style={{ margin: 0 }}>
           <span>
             Total: {rs(a.netTotal)}
-            {a.discount > 0 && <span className="disc-line"> (chhoot {rs(a.discount)})</span>}
-            {' | '}Mila: {rs(a.received)}
+            {a.discount > 0 && <span className="disc-line"> ({tr('chhoot')} {rs(a.discount)})</span>}
+            {' | '}{tr('Mila')}: {rs(a.received)}
           </span>
           {a.gross > 0 && <span className={`pay-badge pay-${st}`}>{PAY_LABEL[a.status]}</span>}
         </div>
@@ -896,7 +918,7 @@ export default function App() {
             </div>
             <div className="pay-text">
               <span>{a.pct}% mila</span>
-              <span>{a.pending > 0 ? `Baaki ${rs(a.pending)}` : 'Poori raqam mil gayi'}</span>
+              <span>{a.pending > 0 ? `${tr('Baaki')} ${rs(a.pending)}` : tr('Poori raqam mil gayi')}</span>
             </div>
           </>
         )}
@@ -912,14 +934,14 @@ export default function App() {
           <span>
             <b>{c.name}</b>
             <small className="hisaab-sub">
-              {c.status} • Net {rs(a.netTotal)} • Mila {rs(a.received)}
+              {tr(c.status)} • {tr('Net')} {rs(a.netTotal)} • {tr('Mila')} {rs(a.received)}
             </small>
           </span>
           <span className="amt">{rs(a.pending)}</span>
         </div>
         <div className="hisaab-actions">
           <button type="button" className="btn btn-outline" onClick={() => openPay(c.id)}>
-            💰 Payment
+            {tr('💰 Payment')}
           </button>
           <button
             type="button"
@@ -927,10 +949,10 @@ export default function App() {
             onClick={() => sendReceipt(c, latestPayment(c))}
             disabled={!(c.payments || []).length}
           >
-            🧾 Rasid
+            {tr('🧾 Rasid')}
           </button>
           <button type="button" className="btn btn-whatsapp" onClick={() => sendReminder(c)}>
-            🔔 Yaad dehani
+            {tr('🔔 Yaad dehani')}
           </button>
         </div>
       </div>
@@ -952,7 +974,7 @@ export default function App() {
         {splash}
         <div className="app-container">
           <div className="content" style={{ textAlign: 'center', padding: '80px 16px', color: '#64746C' }}>
-            Data load ho raha hai...
+            {tr('Data load ho raha hai...')}
           </div>
         </div>
       </>
@@ -969,27 +991,27 @@ export default function App() {
             <div className="header-row">
               <div>
                 <h1>Tailor Register</h1>
-                <p>Pehli baar setup</p>
+                <p>{tr('Pehli baar setup')}</p>
               </div>
             </div>
           </header>
           <div className="content">
             <div className="card">
-              <h2 style={{ fontSize: '1.05rem', marginBottom: '6px' }}>🏪 Dukaan Ka Profile</h2>
-              <p className="muted">Ye naam aur number app ke upar aur customers ko bheji gayi naap par nazar aayenge.</p>
+              <h2 style={{ fontSize: '1.05rem', marginBottom: '6px' }}>{tr('🏪 Dukaan Ka Profile')}</h2>
+              <p className="muted">{tr('Ye naam aur number app ke upar aur customers ko bheji gayi naap par nazar aayenge.')}</p>
               <ProfileForm
                 initial={customers.length > 0 ? { shopName: LEGACY_SHOP_NAME } : {}}
-                submitLabel="Save Karke Shuru Karein"
+                submitLabel={tr('Save Karke Shuru Karein')}
                 onSubmit={(f) => setProfile(saveProfile(f))}
               />
             </div>
             <div className="card">
-              <h2 style={{ fontSize: '1.05rem', marginBottom: '6px' }}>📥 Purana Backup Hai?</h2>
+              <h2 style={{ fontSize: '1.05rem', marginBottom: '6px' }}>{tr('📥 Purana Backup Hai?')}</h2>
               <p className="muted">
-                Naye phone par ya dobara install ke baad, backup file chunein. Profile aur customers sab wapas aa jayenge.
+                {tr('Naye phone par ya dobara install ke baad, backup file chunein. Profile aur customers sab wapas aa jayenge.')}
               </p>
               <button type="button" className="btn btn-outline" style={{ width: '100%' }} onClick={() => setupFileRef.current?.click()}>
-                Backup File se Restore
+                {tr('Backup File se Restore')}
               </button>
               <input
                 ref={setupFileRef}
@@ -1037,18 +1059,18 @@ export default function App() {
                 ? selectedCustomer.name
                 : tab === 'form'
                   ? formData.id
-                    ? 'Customer Record Edit'
-                    : 'Naya Customer'
+                    ? tr('Customer Record Edit')
+                    : tr('Naya Customer')
                   : tab === 'backup'
-                    ? 'Data Backup'
+                    ? tr('Data Backup')
                     : tab === 'settings'
-                      ? 'Profile aur Unlock'
+                      ? tr('Profile aur Unlock')
                       : tab === 'customers'
-                        ? 'Customers'
+                        ? tr('Customers')
                         : tab === 'hisaab'
-                          ? 'Hisaab / Wasooli'
+                          ? tr('Hisaab / Wasooli')
                           : tab === 'report'
-                            ? 'Monthly Report'
+                            ? tr('Monthly Report')
                             : profile.tagline}
             </p>
             {tab === 'home' && (
@@ -1078,31 +1100,31 @@ export default function App() {
             <div className="stats-grid">
               <motion.div whileTap={{ scale: 0.96 }} className="stat-card" onClick={() => openCustomersFiltered('All')}>
                 <h3>{totalCount}</h3>
-                <span>Total Customers</span>
+                <span>{tr('Total Customers')}</span>
               </motion.div>
               <motion.div whileTap={{ scale: 0.96 }} className="stat-card" onClick={() => openCustomersFiltered('Pending')}>
                 <h3 style={{ color: '#d97706' }}>{pendingCount}</h3>
-                <span>Pending Suits</span>
+                <span>{tr('Pending Suits')}</span>
               </motion.div>
               <motion.div whileTap={{ scale: 0.96 }} className="stat-card" onClick={() => openCustomersFiltered('Ready')}>
                 <h3>{readyCount}</h3>
-                <span>Ready Suits</span>
+                <span>{tr('Ready Suits')}</span>
               </motion.div>
             </div>
 
             {!license.unlocked && (
               <div className={`trial-card ${locked ? 'locked' : ''}`}>
-                <div className="trial-title">{locked ? '🔒 Trial limit poori ho gayi' : '🧪 Trial version'}</div>
+                <div className="trial-title">{locked ? tr('🔒 Trial limit poori ho gayi') : tr('🧪 Trial version')}</div>
                 <div className="trial-sub">
                   Customers: {customers.length}/{TRIAL_LIMIT}
                   {locked
                     ? LOCK_EDITS_AT_LIMIT
-                      ? ' • ab sirf dekh sakte hain aur backup le sakte hain'
-                      : ' • ab naye customer add nahi ho sakte'
+                      ? tr(' • ab sirf dekh sakte hain aur backup le sakte hain')
+                      : tr(' • ab naye customer add nahi ho sakte')
                     : ''}
                 </div>
                 <button type="button" className="btn btn-outline" style={{ width: '100%' }} onClick={() => setTab('settings')}>
-                  🔑 Unlock code daalein
+                  {tr('🔑 Unlock code daalein')}
                 </button>
               </div>
             )}
@@ -1110,17 +1132,17 @@ export default function App() {
             {(customers.length > 0 || backupState !== 'none') && (
               <div className={`bk-card ${backupState === 'none' ? 'red' : backupState === 'old' ? 'orange' : 'green'}`}>
                 {backupState === 'ok' ? (
-                  <div className="bk-title">✅ Last backup: {lastBackupLabel}</div>
+                  <div className="bk-title">✅ {tr('Last backup')}: {lastBackupLabel}</div>
                 ) : (
                   <>
                     <div className="bk-title">
                       ⚠️{' '}
                       {backupState === 'none'
-                        ? 'Abhi tak backup nahi liya'
-                        : `${backupAgeDays} din se backup nahi liya`}
+                        ? tr('Abhi tak backup nahi liya')
+                        : tr('{n} din se backup nahi liya', { n: backupAgeDays })}
                     </div>
                     <button type="button" className="btn btn-outline" style={{ width: '100%' }} onClick={() => setTab('backup')}>
-                      Abhi Backup Lein
+                      {tr('Abhi Backup Lein')}
                     </button>
                   </>
                 )}
@@ -1129,25 +1151,25 @@ export default function App() {
 
             {(withTotal.length > 0 || totals.received > 0) && (
               <div className={`bal-card ${totalBaaki > 0 ? 'due' : 'clear'}`}>
-                <div className="bal-title">💰 Hisaab / Wasooli</div>
+                <div className="bal-title">{tr('💰 Hisaab / Wasooli')}</div>
                 <div className="hisaab-cards" style={{ marginTop: '8px' }}>
                   <div className="hisaab-card recv">
                     <b>{rs(receivedToday)}</b>
-                    <span>Aaj wasool</span>
+                    <span>{tr('Aaj wasool')}</span>
                   </div>
                   <div className="hisaab-card recv">
                     <b>{rs(receivedThisMonth)}</b>
-                    <span>Is mahine wasool</span>
+                    <span>{tr('Is mahine wasool')}</span>
                   </div>
                   <div className="hisaab-card pend">
                     <b>{rs(totalBaaki)}</b>
-                    <span>Kul baaki</span>
+                    <span>{tr('Kul baaki')}</span>
                   </div>
                 </div>
 
                 {readyUnpaid.length > 0 && (
                   <>
-                    <div className="hisaab-sub-title">✅ Ready hai, wasooli baaki ({readyUnpaid.length})</div>
+                    <div className="hisaab-sub-title">{tr('✅ Ready hai, wasooli baaki')} ({readyUnpaid.length})</div>
                     {readyUnpaid.slice(0, 5).map((c) => (
                       <div key={c.id} className="bal-row" onClick={() => openCustomerFromHome(c.id)}>
                         <span>{c.name}</span>
@@ -1159,7 +1181,7 @@ export default function App() {
 
                 {topBaaki.length > 0 && (
                   <>
-                    <div className="hisaab-sub-title">Sab se zyada baaki</div>
+                    <div className="hisaab-sub-title">{tr('Sab se zyada baaki')}</div>
                     {topBaaki.map((c) => (
                       <div key={c.id} className="bal-row" onClick={() => openCustomerFromHome(c.id)}>
                         <span>{c.name}</span>
@@ -1175,20 +1197,20 @@ export default function App() {
                   style={{ width: '100%', marginTop: '8px' }}
                   onClick={() => setTab('hisaab')}
                 >
-                  📒 Poora Hisaab dekhein
+                  {tr('📒 Poora Hisaab dekhein')}
                 </button>
               </div>
             )}
 
             {urgent.length > 0 && (
               <div className="urgent-box">
-                <div className="urgent-title">⏰ Jaldi Tayyar Karein ({urgent.length})</div>
+                <div className="urgent-title">{tr('⏰ Jaldi Tayyar Karein')} ({urgent.length})</div>
                 {urgent.map((c) => {
                   const n = daysLeft(c.deliveryDate);
                   return (
                     <div key={c.id} className="urgent-row" onClick={() => openCustomerFromHome(c.id)}>
                       <span>
-                        {c.name} • {c.suitCount || 1} suit
+                        {c.name} • {c.suitCount || 1} {tr('suit')}
                       </span>
                       <strong className={n <= 0 ? 'late' : ''}>{dueLabel(n)}</strong>
                     </div>
@@ -1199,9 +1221,9 @@ export default function App() {
 
             {customers.length === 0 && (
               <div className="card" style={{ textAlign: 'center', padding: '24px 14px' }}>
-                <p style={{ color: '#64746C', marginBottom: '12px' }}>Abhi koi customer record nahi hai.</p>
+                <p style={{ color: '#64746C', marginBottom: '12px' }}>{tr('Abhi koi customer record nahi hai.')}</p>
                 <button type="button" className="btn btn-primary" onClick={openAdd}>
-                  + Naya Customer Add Karein
+                  {tr('+ Naya Customer Add Karein')}
                 </button>
               </div>
             )}
@@ -1220,7 +1242,7 @@ export default function App() {
             <input
               type="text"
               className="search-box"
-              placeholder="Naam ya mobile number se search karein..."
+              placeholder={tr('Naam ya mobile number se search karein...')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -1258,10 +1280,10 @@ export default function App() {
                 style={{ textAlign: 'center', padding: '28px 14px' }}
               >
                 <p style={{ color: '#64746C', marginBottom: '12px' }}>
-                  Abhi koi customer record nahi mila.
+                  {tr('Abhi koi customer record nahi mila.')}
                 </p>
                 <button type="button" className="btn btn-primary" onClick={openAdd}>
-                  + Naya Customer Add Karein
+                  {tr('+ Naya Customer Add Karein')}
                 </button>
                 {totalCount === 0 && (
                   <button
@@ -1270,7 +1292,7 @@ export default function App() {
                     style={{ width: '100%', marginTop: '10px' }}
                     onClick={() => setTab('backup')}
                   >
-                    📥 Purane backup se data wapas laayein
+                    {tr('📥 Purane backup se data wapas laayein')}
                   </button>
                 )}
               </motion.div>
@@ -1293,7 +1315,7 @@ export default function App() {
                       <div>
                         <div className="customer-name">{c.name}</div>
                         <div className="customer-meta">
-                          {c.phone ? `📞 ${c.phone}` : 'No phone'} • Suits: {c.suitCount || 1}
+                          {c.phone ? `📞 ${c.phone}` : tr('No phone')} • {tr('Suits')}: {c.suitCount || 1}
                           {c.deliveryDate ? ` • 📅 ${c.deliveryDate}` : ''}
                         </div>
                       </div>
@@ -1320,27 +1342,27 @@ export default function App() {
                           setTab('details');
                         }}
                       >
-                        Full Naap
+                        {tr('Full Naap')}
                       </button>
                       <button type="button" className="btn btn-outline" onClick={() => handleEdit(c)}>
-                        Edit
+                        {tr('Edit')}
                       </button>
                       <button type="button" className="btn btn-whatsapp" onClick={() => shareOnWhatsApp(c)}>
-                        WhatsApp
+                        {tr('WhatsApp')}
                       </button>
                     </div>
                     <div className="btn-row">
                       <button type="button" className="btn btn-outline" onClick={() => openPay(c.id)}>
-                        💰 Payment
+                        {tr('💰 Payment')}
                       </button>
                       {(c.payments || []).length > 0 && (
                         <button type="button" className="btn btn-outline" onClick={() => sendReceipt(c, latestPayment(c))}>
-                          🧾 Rasid
+                          {tr('🧾 Rasid')}
                         </button>
                       )}
                       {balanceOf(c) > 0 && (
                         <button type="button" className="btn btn-whatsapp" onClick={() => sendReminder(c)}>
-                          🔔 Yaad dehani
+                          {tr('🔔 Yaad dehani')}
                         </button>
                       )}
                     </div>
@@ -1360,6 +1382,7 @@ export default function App() {
             transition={{ duration: 0.2, ease: 'easeOut' }}
             className="content slip"
             onSubmit={handleSave}
+            onKeyDown={(e) => e.key === 'Enter' && e.target.tagName === 'INPUT' && e.preventDefault()}
           >
             {(() => {
               const input = (name, label, props = {}) => (
@@ -1368,26 +1391,57 @@ export default function App() {
                   <input type="text" name={name} value={formData[name] ?? ''} onChange={handleChange} {...props} />
                 </label>
               );
-              const measure = (name) => input(name, S[{ kameezLength: 'length', shalwarLength: 'shalwar' }[name] || name], { inputMode: 'decimal' });
+              const set = (name, value) => setFormData((prev) => ({ ...prev, [name]: value }));
+              const measure = (name) => (
+                <div className="slip-row" key={name}>
+                  <b className="sd">{S[{ kameezLength: 'length', shalwarLength: 'shalwar' }[name] || name]}</b>
+                  <input type="text" inputMode="decimal" name={name} value={formData[name] ?? ''} onChange={handleChange} />
+                  {[['¼', '.25'], ['½', '.5'], ['¾', '.75']].map(([label, part]) => (
+                    <button type="button" className="frac" key={part} onClick={() => {
+                      const whole = String(formData[name] ?? '').split('.')[0];
+                      if (whole) set(name, whole + part);
+                    }}>{label}</button>
+                  ))}
+                </div>
+              );
               const text = (name) => input(name, S[name]);
               const select = (name, label, options, empty = true) => (
-                <label className="slip-row" key={name}>
+                <div className="slip-row" key={name}>
                   <b className="sd">{label}</b>
-                  <select className="sd" name={name} value={formData[name] ?? ''} onChange={handleChange}>
-                    {empty && <option value="">-</option>}
+                  <div className="choices">
                     {Object.entries(options).map(([val, l]) => (
-                      <option key={val} value={val}>{l}</option>
+                      <button type="button" key={val} className={`method-chip ${formData[name] === val ? 'on' : ''}`}
+                        onClick={() => set(name, empty && formData[name] === val ? '' : val)}>{{ Gol: '◡ ', Chorus: '⊔ ' }[val]}{l}</button>
                     ))}
-                  </select>
-                </label>
+                  </div>
+                </div>
               );
               return (
                 <>
                   <h2 className="slip-head sd" dir="rtl">{formData.id ? S.editCustomer : S.newCustomer}</h2>
-                  <div className="slip-box">
+                  <div className="steps">
+                    {[S.name, S.slipTitle, S.account].map((label, i) => (
+                      <button type="button" key={i} className={step === i + 1 ? 'on' : ''}
+                        onClick={() => (i === 0 || String(formData.name).trim()) && setStep(i + 1)}>{i + 1}. {label}</button>
+                    ))}
+                  </div>
+                  <div className="slip-box" hidden={step === 3}>
                     <h3 className="slip-title sd" lang="sd">{S.slipTitle}</h3>
+                    <div hidden={step !== 1}>
                     {input('name', S.name, { required: true })}
                     {input('phone', S.phone, { type: 'tel' })}
+                    {(() => {
+                      const phone = String(formData.phone || '').replace(/\D/g, '');
+                      const old = !formData.id && phone.length >= 10 && customers.find((c) => String(c.phone || '').replace(/\D/g, '') === phone);
+                      return old ? (
+                        <button type="button" className="btn btn-outline" onClick={() => setFormData((p) => {
+                          const next = { ...p };
+                          ['kameezLength', 'sleeves', 'patti', 'chest', 'wekar', 'collar', 'collarType', 'plate', 'mundo', 'mori', 'cuff', 'design', 'kanto', 'damanType', 'shalwarLength', 'pancha', 'shalwarType', 'silai'].forEach((k) => (next[k] = old[k] || ''));
+                          next.pocketType = old.formVersion >= 2 ? old.pocketType || '' : '';
+                          return next;
+                        })}>{tr('📋 Purana naap lagayein')}: {old.name}</button>
+                      ) : null;
+                    })()}
                     <label className="slip-row">
                       <b className="sd">{S.date}</b>
                       <input type="text" readOnly value={fmtDate(formData.id ? formData.orderDate || orderISO(formData) : todayISO())} />
@@ -1396,6 +1450,8 @@ export default function App() {
                     {input('suitCount', S.suitCount, { type: 'number', min: '1' })}
                     {select('silai', S.silai, S.silaiTypes)}
                     {select('status', S.status, { Pending: S.pendingLabel, Ready: S.readyLabel }, false)}
+                    </div>
+                    <div hidden={step !== 2}>
                     {['kameezLength', 'sleeves', 'patti', 'chest', 'wekar', 'collar'].map(measure)}
                     {select('collarType', S.collarStyle, S.collarTypes)}
                     {['plate', 'mundo', 'mori', 'cuff', 'design', 'kanto'].map(text)}
@@ -1403,11 +1459,13 @@ export default function App() {
                     {select('pocketType', S.pocket, S.pockets)}
                     {['shalwarLength', 'pancha'].map(measure)}
                     {select('shalwarType', S.shalwarType, S.shalwarTypes)}
+                    </div>
                   </div>
                 </>
               );
             })()}
 
+            <div hidden={step !== 2}>
             <div className="form-group">
               <label className="sd" lang="sd" dir="rtl">{S.notes}</label>
               <textarea
@@ -1423,16 +1481,18 @@ export default function App() {
             </div>
             <QuickTags notes={formData.notes} onChange={(notes) => setFormData((prev) => ({ ...prev, notes }))} />
 
+            </div>
+            <div hidden={step !== 3}>
             <div className="card">
               <div className="section-title sd" dir="rtl">{S.account}</div>
               <div className="form-grid">
                 <div className="form-group">
                   <label className="sd">{S.gross}</label>
-                  <input type="tel" inputMode="numeric" name="totalAmount" placeholder="Maslan: 4500" value={formData.totalAmount} onChange={handleChange} />
+                  <input type="tel" inputMode="numeric" name="totalAmount" placeholder={tr('Maslan: 4500')} value={formData.totalAmount} onChange={handleChange} />
                 </div>
                 <div className="form-group">
                   <label className="sd">{S.discount}</label>
-                  <input type="tel" inputMode="numeric" name="discount" placeholder="Maslan: 200" value={formData.discount} onChange={handleChange} />
+                  <input type="tel" inputMode="numeric" name="discount" placeholder={tr('Maslan: 200')} value={formData.discount} onChange={handleChange} />
                 </div>
               </div>
               {num(formData.totalAmount) > 0 && (
@@ -1449,13 +1509,13 @@ export default function App() {
                 <div className="form-grid">
                   <div className="form-group">
                     <label className="sd">{S.advance}</label>
-                    <input type="tel" inputMode="numeric" name="advance" placeholder="Maslan: 1000" value={formData.advance} onChange={handleChange} />
+                    <input type="tel" inputMode="numeric" name="advance" placeholder={tr('Maslan: 1000')} value={formData.advance} onChange={handleChange} />
                   </div>
                   <div className="form-group">
                     <label className="sd">{S.method}</label>
                     <select name="advanceMethod" value={formData.advanceMethod} onChange={handleChange}>
                       {PAY_METHODS.map((m) => (
-                        <option key={m} value={m}>{m}</option>
+                        <option key={m} value={m}>{tr(m)}</option>
                       ))}
                     </select>
                   </div>
@@ -1472,10 +1532,26 @@ export default function App() {
               </div>
             </div>
 
-            <button type="submit" className="btn btn-primary">
-              {S.save}
-            </button>
-            <div className="form-end-space" />
+              {!formData.id && (
+                <div className="choices">
+                  {[500, 1000].map((v) => (
+                    <button type="button" className="method-chip" key={v} onClick={() => setFormData((p) => ({ ...p, advance: String(v) }))}>Rs {v}</button>
+                  ))}
+                  <button type="button" className="method-chip" onClick={() => setFormData((p) => ({ ...p, advance: String(Math.max(0, num(p.totalAmount) - num(p.discount))) }))}>{S.full}</button>
+                </div>
+              )}
+            </div>
+            <div className="step-bar">
+              {step > 1 && <button type="button" key="back" className="btn btn-outline" onClick={() => setStep(step - 1)}>{S.back}</button>}
+              {step < 3 && (
+                <button type="button" key="next" className="btn btn-primary" onClick={() => {
+                  if (!String(formData.name).trim()) return window.alert(S.name + ' ؟');
+                  setStep(step + 1);
+                  window.scrollTo(0, 0);
+                }}>{S.next}</button>
+              )}
+              {(step === 3 || formData.id) && <button type="submit" key="save" className="btn btn-primary">{S.save}</button>}
+            </div>
           </motion.form>
         )}
 
@@ -1493,14 +1569,14 @@ export default function App() {
                 <div>
                   <div className="customer-name">{selectedCustomer.name}</div>
                   <div className="customer-meta">
-                    {selectedCustomer.phone || 'No Phone'} • Suits: {selectedCustomer.suitCount || 1}
+                    {selectedCustomer.phone || 'No Phone'} • {tr('Suits')}: {selectedCustomer.suitCount || 1}
                     {selectedCustomer.deliveryDate ? ` • 📅 ${selectedCustomer.deliveryDate}` : ''}
                   </div>
                 </div>
                 {renderBadge(selectedCustomer)}
               </div>
 
-              <div className="section-title">Payment / Hisaab</div>
+              <div className="section-title">{tr('Payment / Hisaab')}</div>
               {(() => {
                 const a = calcAccount(selectedCustomer);
                 const st = a.status.toLowerCase();
@@ -1508,27 +1584,27 @@ export default function App() {
                   <>
                     <div className="pay-sum">
                       <div>
-                        Total
+                        {tr('Total')}
                         <strong>{a.gross > 0 ? rs(a.gross) : '-'}</strong>
                       </div>
                       {a.discount > 0 && (
                         <div>
-                          Chhoot
+                          {tr('Chhoot')}
                           <strong>{rs(a.discount)}</strong>
                         </div>
                       )}
                       {a.discount > 0 && (
                         <div>
-                          Net
+                          {tr('Net')}
                           <strong>{rs(a.netTotal)}</strong>
                         </div>
                       )}
                       <div>
-                        Mila
+                        {tr('Mila')}
                         <strong>{rs(a.received)}</strong>
                       </div>
                       <div className={a.pending > 0 ? 'due' : ''}>
-                        Baaki
+                        {tr('Baaki')}
                         <strong>{a.gross > 0 ? rs(a.pending) : '-'}</strong>
                       </div>
                     </div>
@@ -1568,11 +1644,11 @@ export default function App() {
               ))}
               <div className="btn-row">
                 <button type="button" className="btn btn-outline" onClick={() => openPay(selectedCustomer.id)}>
-                  💰 Payment add karein
+                  {tr('💰 Payment add karein')}
                 </button>
                 {balanceOf(selectedCustomer) > 0 && (
                   <button type="button" className="btn btn-whatsapp" onClick={() => sendReminder(selectedCustomer)}>
-                    🔔 Yaad dehani
+                    {tr('🔔 Yaad dehani')}
                   </button>
                 )}
               </div>
@@ -1595,13 +1671,13 @@ export default function App() {
 
               <div className="btn-row" style={{ marginTop: '16px' }}>
                 <button type="button" className="btn btn-whatsapp" onClick={() => shareOnWhatsApp(selectedCustomer)}>
-                  Share WhatsApp
+                  {tr('Share WhatsApp')}
                 </button>
                 <button type="button" className="btn btn-outline" onClick={() => handleEdit(selectedCustomer)}>
-                  Edit
+                  {tr('Edit')}
                 </button>
                 <button type="button" className="btn btn-danger" onClick={() => handleDelete(selectedCustomer.id)}>
-                  Delete
+                  {tr('Delete')}
                 </button>
               </div>
             </div>
@@ -1620,34 +1696,34 @@ export default function App() {
             <div className="hisaab-cards">
               <div className="hisaab-card recv">
                 <b>{rs(totals.received)}</b>
-                <span>Total Received</span>
+                <span>{tr('Total Received')}</span>
               </div>
               <div className="hisaab-card pend">
                 <b>{rs(totals.pending)}</b>
-                <span>Total Pending</span>
+                <span>{tr('Total Pending')}</span>
               </div>
               <div className="hisaab-card disc">
                 <b>{rs(totals.discount)}</b>
-                <span>Total Discount</span>
+                <span>{tr('Total Discount')}</span>
               </div>
             </div>
             <div className="hisaab-cards two">
               <div className="hisaab-card recv">
                 <b>{rs(receivedToday)}</b>
-                <span>Aaj wasool</span>
+                <span>{tr('Aaj wasool')}</span>
               </div>
               <div className="hisaab-card recv">
                 <b>{rs(receivedThisMonth)}</b>
-                <span>Is mahine wasool</span>
+                <span>{tr('Is mahine wasool')}</span>
               </div>
             </div>
 
             <div className="card">
               <div className="section-title" style={{ marginTop: 0 }}>
-                ✅ Ready hai, wasooli baaki ({readyUnpaid.length})
+                {tr('✅ Ready hai, wasooli baaki')} ({readyUnpaid.length})
               </div>
               {readyUnpaid.length === 0 ? (
-                <div className="muted">Koi nahi.</div>
+                <div className="muted">{tr('Koi nahi.')}</div>
               ) : (
                 readyUnpaid.map(renderHisaabItem)
               )}
@@ -1655,10 +1731,10 @@ export default function App() {
 
             <div className="card">
               <div className="section-title" style={{ marginTop: 0 }}>
-                Sab se zyada baaki
+                {tr('Sab se zyada baaki')}
               </div>
               {baakiSorted.length === 0 ? (
-                <div className="muted">Koi baaki raqam nahi.</div>
+                <div className="muted">{tr('Koi baaki raqam nahi.')}</div>
               ) : (
                 baakiSorted.slice(0, 10).map(renderHisaabItem)
               )}
@@ -1666,10 +1742,10 @@ export default function App() {
 
             <div className="card">
               <div className="section-title" style={{ marginTop: 0 }}>
-                Haal ki payments
+                {tr('Haal ki payments')}
               </div>
               {recentPayments.length === 0 ? (
-                <div className="muted">Abhi koi payment nahi.</div>
+                <div className="muted">{tr('Abhi koi payment nahi.')}</div>
               ) : (
                 recentPayments.map(({ c, p }) => (
                   <div className="pay-row" key={`${c.id}-${p.id}`}>
@@ -1695,7 +1771,7 @@ export default function App() {
             </div>
 
             <button type="button" className="btn btn-primary" onClick={() => setTab('report')}>
-              📊 Monthly Report
+              {tr('📊 Monthly Report')}
             </button>
           </motion.div>
         )}
@@ -1725,15 +1801,15 @@ export default function App() {
               <div className="hisaab-cards">
                 <div className="hisaab-card">
                   <b>{reportRows.length}</b>
-                  <span>Customers</span>
+                  <span>{tr('Customers')}</span>
                 </div>
                 <div className="hisaab-card">
                   <b>{rs(reportTotals.netTotal)}</b>
-                  <span>Net Total</span>
+                  <span>{tr('Net Total')}</span>
                 </div>
                 <div className="hisaab-card pend">
                   <b>{rs(reportTotals.pending)}</b>
-                  <span>Baaki</span>
+                  <span>{tr('Baaki')}</span>
                 </div>
               </div>
               <div className="muted">
@@ -1742,20 +1818,20 @@ export default function App() {
 
               {reportRows.length === 0 ? (
                 <div className="card" style={{ textAlign: 'center', color: '#64746C' }}>
-                  Is mahine koi customer add nahi hua.
+                  {tr('Is mahine koi customer add nahi hua.')}
                 </div>
               ) : (
                 <div className="report-table-wrap">
                   <table className="report-table">
                     <thead>
                       <tr>
-                        <th>Customer</th>
-                        <th>Gross</th>
-                        <th>Chhoot</th>
-                        <th>Net</th>
-                        <th>Mila</th>
-                        <th>Baaki</th>
-                        <th>Status</th>
+                        <th>{tr('Customer')}</th>
+                        <th>{tr('Gross')}</th>
+                        <th>{tr('Chhoot')}</th>
+                        <th>{tr('Net')}</th>
+                        <th>{tr('Mila')}</th>
+                        <th>{tr('Baaki')}</th>
+                        <th>{tr('Status')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1776,7 +1852,7 @@ export default function App() {
                     </tbody>
                     <tfoot>
                       <tr>
-                        <td>Total</td>
+                        <td>{tr('Total')}</td>
                         <td>{rs(reportTotals.gross)}</td>
                         <td>{rs(reportTotals.discount)}</td>
                         <td>{rs(reportTotals.netTotal)}</td>
@@ -1792,10 +1868,10 @@ export default function App() {
 
             <div className="btn-row no-print">
               <button type="button" className="btn btn-outline" onClick={() => exportReportCsv(reportRows)}>
-                📥 Excel / CSV
+                {tr('📥 Excel / CSV')}
               </button>
               <button type="button" className="btn btn-outline" onClick={printReport}>
-                🖨️ Print / PDF
+                {tr('🖨️ Print / PDF')}
               </button>
             </div>
           </motion.div>
@@ -1811,19 +1887,17 @@ export default function App() {
             className="content"
           >
             <div className="card">
-              <h2 style={{ fontSize: '1.05rem', marginBottom: '6px' }}>💾 Data Ka Backup</h2>
+              <h2 style={{ fontSize: '1.05rem', marginBottom: '6px' }}>{tr('💾 Data Ka Backup')}</h2>
               <p style={{ fontSize: '0.84rem', color: '#64746C', marginBottom: '12px' }}>
-                <strong>Backup:</strong> neeche wala button dabayein, phir Google Drive chunein aur Save karein.
-                <br />
-                <strong>Naye phone par:</strong> app install karein, &quot;Backup File se Restore&quot; dabayein aur
-                Drive se wo file chunein. Saara data wapas aa jayega.
+                <strong>{tr('Backup:')}</strong> {tr('neeche wala button dabayein, phir Google Drive chunein aur Save karein.')}<br />
+                <strong>{tr('Naye phone par:')}</strong> {tr('app install karein, "Backup File se Restore" dabayein aur Drive se wo file chunein. Saara data wapas aa jayega.')}
               </p>
               <button type="button" className="btn btn-primary" onClick={exportFile}>
-                📤 Backup File Banayein (Drive me Save)
+                {tr('📤 Backup File Banayein (Drive me Save)')}
               </button>
               <div className="btn-row">
                 <button type="button" className="btn btn-outline" onClick={() => fileInputRef.current?.click()}>
-                  📥 Backup File se Restore
+                  {tr('📥 Backup File se Restore')}
                 </button>
               </div>
               <input
@@ -1835,7 +1909,7 @@ export default function App() {
               />
               {fileMsg.msg && <div className={`notice ${fileMsg.error ? 'error' : 'ok'}`}>{fileMsg.msg}</div>}
               <p style={{ fontSize: '0.78rem', color: '#64746C', marginTop: '8px' }}>
-                Tip: har hafte ya bare order ke baad backup zaroor lein.
+                {tr('Tip: har hafte ya bare order ke baad backup zaroor lein.')}
               </p>
             </div>
           </motion.div>
@@ -1851,15 +1925,20 @@ export default function App() {
             className="content"
           >
             <div className="card">
-              <h2 style={{ fontSize: '1.05rem', marginBottom: '10px' }}>🏪 Dukaan Ka Profile</h2>
+            <div className="lang-row">
+              {Object.entries(LANGS).map(([k, v]) => (
+                <button type="button" key={k} className={`method-chip ${lang === k ? 'on' : ''}`} onClick={() => setLang(k)}>{v}</button>
+              ))}
+            </div>
+              <h2 style={{ fontSize: '1.05rem', marginBottom: '10px' }}>{tr('🏪 Dukaan Ka Profile')}</h2>
               <ProfileForm
                 initial={profile}
-                submitLabel="Profile Save Karein"
+                submitLabel={tr('Profile Save Karein')}
                 onSubmit={(f) => {
                   const saved = saveProfile(f);
                   if (saved) {
                     setProfile(saved);
-                    setSettingsMsg('✅ Profile save ho gaya.');
+                    setSettingsMsg(tr('✅ Profile save ho gaya.'));
                   }
                 }}
               />
@@ -1867,24 +1946,24 @@ export default function App() {
             </div>
 
             <div className="card">
-              <h2 style={{ fontSize: '1.05rem', marginBottom: '6px' }}>🔑 Trial / Unlock</h2>
+              <h2 style={{ fontSize: '1.05rem', marginBottom: '6px' }}>{tr('🔑 Trial / Unlock')}</h2>
               {license.unlocked ? (
-                <div className="notice ok">✅ Full version unlock hai. Customers ki koi limit nahi.</div>
+                <div className="notice ok">{tr('✅ Full version unlock hai. Customers ki koi limit nahi.')}</div>
               ) : (
                 <>
                   <p className="muted">
-                    Trial me {TRIAL_LIMIT} customers tak add kar sakte hain. Abhi: {customers.length}/{TRIAL_LIMIT}.
-                    Unlock code ke liye neeche wala Device ID bhejein.
+                    {tr('Trial me {n} customers tak add kar sakte hain.', { n: TRIAL_LIMIT })} {tr('Abhi')}: {customers.length}/{TRIAL_LIMIT}.
+                    {tr('Unlock code ke liye neeche wala Device ID bhejein.')}
                   </p>
                   <div className="devid-box">
-                    <span>Aap ka Device ID</span>
+                    <span>{tr('Aap ka Device ID')}</span>
                     <strong>{license.installId}</strong>
                   </div>
                   <button type="button" className="btn btn-outline" style={{ width: '100%' }} onClick={shareDeviceId}>
-                    📤 Device ID WhatsApp par bhejein
+                    {tr('📤 Device ID WhatsApp par bhejein')}
                   </button>
                   <div className="form-group" style={{ marginTop: '12px' }}>
-                    <label>Unlock Code</label>
+                    <label>{tr('Unlock Code')}</label>
                     <input
                       type="text"
                       value={codeInput}
@@ -1895,7 +1974,7 @@ export default function App() {
                     />
                   </div>
                   <button type="button" className="btn btn-primary" onClick={doUnlock}>
-                    Unlock Karein
+                    {tr('Unlock Karein')}
                   </button>
                   {unlockMsg.msg && <div className={`notice ${unlockMsg.error ? 'error' : 'ok'}`}>{unlockMsg.msg}</div>}
                 </>
@@ -1905,6 +1984,15 @@ export default function App() {
         )}
       </AnimatePresence>
 
+      {deleted && (
+        <div className="undo-bar">
+          <span>{tr('Customer delete ho gaya')}: {deleted.name}</span>
+          <button type="button" className="btn btn-primary" onClick={() => {
+            setCustomers((prev) => [deleted, ...prev].sort((a, b) => Number(b.id) - Number(a.id)));
+            setDeleted(null);
+          }}>{tr('Wapas laayein')}</button>
+        </div>
+      )}
       {tab !== 'form' && (
         <nav className="bottom-nav">
           <button
@@ -1913,7 +2001,7 @@ export default function App() {
             onClick={() => setTab('home')}
           >
             <span className="nav-ico">🏠</span>
-            <span>Home</span>
+            <span>{tr('Home')}</span>
           </button>
           <button
             type="button"
@@ -1921,11 +2009,11 @@ export default function App() {
             onClick={() => setTab('customers')}
           >
             <span className="nav-ico">📋</span>
-            <span>Customers ({totalCount})</span>
+            <span>{tr('Customers')} ({totalCount})</span>
           </button>
           <button type="button" className="nav-btn" onClick={openAdd}>
             <span className="nav-ico">➕</span>
-            <span>Add</span>
+            <span>{tr('Add')}</span>
           </button>
           <button
             type="button"
@@ -1933,7 +2021,7 @@ export default function App() {
             onClick={() => setTab('hisaab')}
           >
             <span className="nav-ico">📒</span>
-            <span>Hisaab</span>
+            <span>{tr('Hisaab')}</span>
           </button>
           <button
             type="button"
@@ -1941,7 +2029,7 @@ export default function App() {
             onClick={() => setTab('backup')}
           >
             <span className="nav-ico">☁️</span>
-            <span>Backup</span>
+            <span>{tr('Backup')}</span>
           </button>
         </nav>
       )}
@@ -1963,7 +2051,7 @@ export default function App() {
               transition={{ type: 'spring', stiffness: 380, damping: 36 }}
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="sheet-title">Status chunein</div>
+              <div className="sheet-title">{tr('Status chunein')}</div>
               <div className="sheet-sub">{pickerCustomer.name}</div>
               {STATUS_OPTIONS.map((opt) => (
                 <button
@@ -1977,7 +2065,7 @@ export default function App() {
                 </button>
               ))}
               <button type="button" className="sheet-cancel" onClick={() => closeSheet()}>
-                Cancel
+                {tr('Cancel')}
               </button>
             </motion.div>
           </motion.div>
@@ -1999,23 +2087,23 @@ export default function App() {
               transition={{ type: 'spring', stiffness: 380, damping: 36 }}
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="sheet-title">{payEditId ? '✏️ Payment edit karein' : '💰 Payment add karein'}</div>
+              <div className="sheet-title">{payEditId ? tr('✏️ Payment edit karein') : tr('💰 Payment add karein')}</div>
               <div className="sheet-sub">
                 {payCustomer.name}
                 {hasTotal(payCustomer) ? ` • Baaki: ${rs(balanceOf(payCustomer))}` : ''}
               </div>
               <div className="form-group">
-                <label>Raqam (Rs)</label>
+                <label>{tr('Raqam (Rs)')}</label>
                 <input
                   type="tel"
                   inputMode="numeric"
-                  placeholder="Maslan: 1500"
+                  placeholder={tr('Maslan: 1500')}
                   value={payForm.amount}
                   onChange={(e) => setPayForm((p) => ({ ...p, amount: e.target.value }))}
                 />
               </div>
               <div className="form-group">
-                <label>Tareeqa (Method)</label>
+                <label>{tr('Tareeqa (Method)')}</label>
                 <div className="method-chips">
                   {PAY_METHODS.map((m) => (
                     <button
@@ -2030,7 +2118,7 @@ export default function App() {
                 </div>
               </div>
               <div className="form-group">
-                <label>Tareekh</label>
+                <label>{tr('Tareekh')}</label>
                 <input
                   type="date"
                   value={payForm.date}
@@ -2038,20 +2126,20 @@ export default function App() {
                 />
               </div>
               <div className="form-group">
-                <label>Note (optional)</label>
+                <label>{tr('Note (optional)')}</label>
                 <input
                   type="text"
-                  placeholder="Maslan: Baaki raqam"
+                  placeholder={tr('Maslan: Baaki raqam')}
                   value={payForm.note}
                   onChange={(e) => setPayForm((p) => ({ ...p, note: e.target.value }))}
                 />
               </div>
               {payErr && <div className="field-error" style={{ marginBottom: '8px' }}>{payErr}</div>}
               <button type="button" className="btn btn-primary" onClick={() => savePayment(payCustomer.id)}>
-                {payEditId ? 'Tabdeeli Save Karein' : 'Payment Save Karein'}
+                {payEditId ? tr('Tabdeeli Save Karein') : tr('Payment Save Karein')}
               </button>
               <button type="button" className="sheet-cancel" onClick={() => closeSheet()}>
-                Cancel
+                {tr('Cancel')}
               </button>
             </motion.div>
           </motion.div>
@@ -2073,12 +2161,12 @@ export default function App() {
               transition={{ type: 'spring', stiffness: 380, damping: 36 }}
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="sheet-title">🔒 Trial limit poori ho gayi</div>
+              <div className="sheet-title">{tr('🔒 Trial limit poori ho gayi')}</div>
               <div className="sheet-sub">
-                Is trial me {TRIAL_LIMIT} customers tak ki ijazat hai.
+                {tr('Is trial me {n} customers tak ki ijazat hai.', { n: TRIAL_LIMIT })}
                 {LOCK_EDITS_AT_LIMIT
-                  ? ' Ab aap purana data dekh sakte hain aur backup le sakte hain. Naye customer ya tabdeeli ke liye unlock code chahiye.'
-                  : ' Naya customer add karne ke liye unlock code chahiye.'}
+                  ? tr(' Ab aap purana data dekh sakte hain aur backup le sakte hain. Naye customer ya tabdeeli ke liye unlock code chahiye.')
+                  : tr(' Naya customer add karne ke liye unlock code chahiye.')}
               </div>
               <button
                 type="button"
@@ -2088,10 +2176,10 @@ export default function App() {
                   setTab('settings');
                 }}
               >
-                🔑 Unlock code daalein
+                {tr('🔑 Unlock code daalein')}
               </button>
               <button type="button" className="sheet-cancel" onClick={() => setLockOpen(false)}>
-                Baad me
+                {tr('Baad me')}
               </button>
             </motion.div>
           </motion.div>

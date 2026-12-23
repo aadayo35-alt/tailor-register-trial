@@ -1,3 +1,4 @@
+import { tr } from './lang';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 
@@ -47,8 +48,8 @@ export async function syncReminders(customers) {
       if (dayBefore > now) {
         list.push({
           id: base,
-          title: '⏰ Kal delivery hai',
-          body: `${c.name} ke ${suits} suit kal dene hain — jaldi tayyar karein.`,
+          title: tr('⏰ Kal delivery hai'),
+          body: `${c.name} • ${suits} ${tr('suit')}`,
           schedule: { at: dayBefore, allowWhileIdle: true },
           channelId: 'delivery',
         });
@@ -56,8 +57,8 @@ export async function syncReminders(customers) {
       if (dayOf > now) {
         list.push({
           id: base + 1,
-          title: '🚨 Aaj delivery hai',
-          body: `${c.name} ke ${suits} suit aaj dene hain. Abhi tak Pending hain!`,
+          title: tr('🚨 Aaj delivery hai'),
+          body: `${c.name} • ${suits} ${tr('suit')} • ${tr('Pending')}`,
           schedule: { at: dayOf, allowWhileIdle: true },
           channelId: 'delivery',
         });
