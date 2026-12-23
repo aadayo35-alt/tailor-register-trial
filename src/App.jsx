@@ -49,7 +49,7 @@ const loadTags = () => {
 const splitLine = (line) => line.split('،').map((t) => t.trim()).filter(Boolean);
 const hasTag = (notes, tag) => String(notes || '').split('\n').some((l) => splitLine(l).includes(tag));
 
-const COMMON_TAGS = ['فوري آرڊر', 'سادو سوٽ', 'لوز فٽ', 'سلم فٽ', 'ڪپڙو گراهڪ جو', 'شادي جو سوٽ', 'عيد آرڊر', 'ٻيهر چيڪ ڪريو'];
+const COMMON_TAGS = ['ڊبل پٽي', 'فوري آرڊر', 'سادو سوٽ', 'لوز فٽ', 'سلم فٽ', 'ڪپڙو گراهڪ جو', 'شادي جو سوٽ', 'عيد آرڊر', 'ٻيهر چيڪ ڪريو'];
 
 function QuickTags({ notes, onChange }) {
   const [custom, setCustom] = useState(loadTags);
@@ -148,6 +148,7 @@ const emptyForm = {
   kameezLength: '',
   sleeves: '',
   patti: '',
+  buttonType: '',
   chest: '',
   wekar: '',
   collar: '',
@@ -1436,7 +1437,7 @@ export default function App() {
                       return old ? (
                         <button type="button" className="btn btn-outline" onClick={() => setFormData((p) => {
                           const next = { ...p };
-                          ['kameezLength', 'sleeves', 'patti', 'chest', 'wekar', 'collar', 'collarType', 'plate', 'mundo', 'mori', 'cuff', 'design', 'kanto', 'damanType', 'shalwarLength', 'pancha', 'shalwarType', 'silai'].forEach((k) => (next[k] = old[k] || ''));
+                          ['kameezLength', 'sleeves', 'patti', 'chest', 'wekar', 'collar', 'buttonType', 'collarType', 'plate', 'mundo', 'mori', 'cuff', 'design', 'kanto', 'damanType', 'shalwarLength', 'pancha', 'shalwarType', 'silai'].forEach((k) => (next[k] = old[k] || ''));
                           next.pocketType = old.formVersion >= 2 ? old.pocketType || '' : '';
                           return next;
                         })}>{tr('📋 Purana naap lagayein')}: {old.name}</button>
@@ -1452,7 +1453,9 @@ export default function App() {
                     {select('status', S.status, { Pending: S.pendingLabel, Ready: S.readyLabel }, false)}
                     </div>
                     <div hidden={step !== 2}>
-                    {['kameezLength', 'sleeves', 'patti', 'chest', 'wekar', 'collar'].map(measure)}
+                    {['kameezLength', 'sleeves', 'patti'].map(measure)}
+                    {select('buttonType', S.buttonType, S.buttonTypes)}
+                    {['chest', 'wekar', 'collar'].map(measure)}
                     {select('collarType', S.collarStyle, S.collarTypes)}
                     {['plate', 'mundo', 'mori', 'cuff', 'design', 'kanto'].map(text)}
                     {select('damanType', S.damanType, S.damanTypes)}

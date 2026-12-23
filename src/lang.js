@@ -324,6 +324,7 @@ export const tr = (s, vars = {}) => {
 
 // Form ke labels: [English, Hinglish]
 const labels = {
+  buttonType: ['Button type', 'Button ki qisam'],
   slipTitle: ['Measurement slip', 'Naap ki parchi'], name: ['Name', 'Naam'], phone: ['Mobile number', 'Mobile number'],
   date: ['Date', 'Tareekh'], deliveryDate: ['Delivery date', 'Dene ki tareekh'], suitCount: ['Suits', 'Kitne suit'],
   silai: ['Stitching', 'Silai'], status: ['Status', 'Haalat'], pendingLabel: ['Pending', 'Baaki'], readyLabel: ['Ready', 'Tayyar'],
@@ -348,6 +349,7 @@ if (lang !== 'sd') {
   S.damanTypes = { Gol: 'Gol', Chorus: 'Chorus' };
   S.pockets = { Front: 'Front', Side: 'Side', 'Front + Side': 'Front + Side', 'ٽي کيسا': '3', 'ٻه کيسا': '2', 'اندروني کيسو': 'Inside', 'موبائل کيسو': 'Mobile', 'پين کيسو': 'Pen' };
   S.shalwarTypes = { Normal: 'Normal', Wekri: 'Vekri', Sherwani: 'Sherwani' };
+  S.buttonTypes = { 'ٽچ بٽڻ': 'Touch', 'ٻوڙي': 'Bori', 'ڪڙو': 'Kara', 'عام': lang === 'en' ? 'Normal' : 'Aam', 'نئون': lang === 'en' ? 'New' : 'Naya' };
   S.silaiTypes = { Double: 'Double', Single: 'Single' };
 }
 document.documentElement.dataset.lang = lang;

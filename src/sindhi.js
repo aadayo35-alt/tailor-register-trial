@@ -62,6 +62,8 @@ export const S = {
   pending: 'باقي رقم',
   paidNow: 'هاڻي مليل',
   receipt: 'رسيد',
+  buttonType: 'بٽڻ جو قسم',
+  buttonTypes: { 'ٽچ بٽڻ': 'ٽچ بٽڻ', 'ٻوڙي': 'ٻوڙي', 'ڪڙو': 'ڪڙو', 'عام': 'عام', 'نئون': 'نئون' },
   collarTypes: {
     'Ban Collar': 'بين ڪالر',
     'Shirt Collar': 'شرٽ ڪالر',
@@ -70,7 +72,12 @@ export const S = {
   },
 };
 
+export const TOUCH_BUTTON_TYPES = ["ٽچ بٽڻ", "ٻوڙي", "ڪڙو", "عام", "نئون"];
+
+export const PATTI_OPTIONS = ["ڊبل پٽي"];
+
 export const SINDHI_TAGS = [
+  ...PATTI_OPTIONS,
   "کڙهائي وارو", "بٽن پٽي", "چمڪ بٽن", "سادو سوٽ",
   "ڪف واري آستين", "سادي آستين", "فولڊ آستين",
   "پاجامو", "چوڙي پاجامو",

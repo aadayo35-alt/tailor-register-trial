@@ -7,6 +7,7 @@ export const buildDetails = (c) => [
   [S.length, c.kameezLength],
   [S.sleeves, c.sleeves],
   [S.patti, c.patti],
+  [S.buttonType, S.buttonTypes[c.buttonType] || c.buttonType],
   [S.chest, c.chest],
   [S.wekar, c.wekar],
   [S.collar, c.collar],
