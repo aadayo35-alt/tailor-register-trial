@@ -45,7 +45,7 @@ const cleanShopName = (profile) => {
 };
 
 function buildCanvas(c, shopName, shopPhone) {
-  const { kameez, style, shalwar } = buildDetails(c);
+  const items = buildDetails(c);
 
   // Notes ki height pehle naap lete hain
   const probe = document.createElement('canvas').getContext('2d');
@@ -54,7 +54,7 @@ function buildCanvas(c, shopName, shopPhone) {
 
   const sectionH = (n) => 80 + Math.ceil(n / 2) * (CELL_H + 16) + 10;
   const notesH = noteLines.length ? 70 + noteLines.length * 46 + 30 : 0;
-  const H = 300 + sectionH(kameez.length) + sectionH(style.length) + sectionH(shalwar.length) + notesH + 110;
+  const H = 300 + sectionH(items.length) + notesH + 110;
 
   const scale = 1;
   const canvas = document.createElement('canvas');
@@ -63,13 +63,13 @@ function buildCanvas(c, shopName, shopPhone) {
   const ctx = canvas.getContext('2d');
 
   // Background
-  ctx.fillStyle = '#f1f5f9';
+  ctx.fillStyle = '#F4F8F5';
   ctx.fillRect(0, 0, W, H);
 
   // Header
   const g = ctx.createLinearGradient(0, 0, W, 260);
-  g.addColorStop(0, '#065f46');
-  g.addColorStop(1, '#10b981');
+  g.addColorStop(0, '#075B46');
+  g.addColorStop(1, '#0B7958');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, 270);
   ctx.fillStyle = 'rgba(255,255,255,0.08)';
@@ -80,7 +80,7 @@ function buildCanvas(c, shopName, shopPhone) {
   ctx.textBaseline = 'alphabetic';
   ctx.direction = 'ltr';
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#d1fae5';
+  ctx.fillStyle = '#E6F5ED';
   ctx.font = `600 28px ${FONT}`;
   ctx.fillText(shopName.toUpperCase(), PAD, 70, W - PAD * 2 - 40);
 
@@ -89,12 +89,12 @@ function buildCanvas(c, shopName, shopPhone) {
   ctx.fillText(c.name, PAD, 150, W - PAD * 2 - 220);
 
   ctx.font = `500 30px ${FONT}`;
-  ctx.fillStyle = '#ecfdf5';
+  ctx.fillStyle = '#E6F5ED';
   const meta = [c.phone && `📞 ${c.phone}`, `Suits: ${c.suitCount || 1}`, c.deliveryDate && `📅 ${fmtDate(c.deliveryDate)}`]
     .filter(Boolean)
     .join('    ');
   ctx.fillText(meta, PAD, 205, W - PAD * 2);
-  ctx.fillText(`C#: ${c.cNumber || '-'}    Date: ${fmtDate(c.orderDate || orderISO(c)) || '-'}`, PAD, 248, W - PAD * 2);
+  ctx.fillText(`${S.date}: ${fmtDate(c.orderDate || orderISO(c)) || '-'}`, PAD, 248, W - PAD * 2);
 
   // Status pill
   const ready = c.status === 'Ready';
@@ -102,9 +102,9 @@ function buildCanvas(c, shopName, shopPhone) {
   ctx.font = `800 30px ${FONT}`;
   const pw = ctx.measureText(pillText).width + 56;
   rr(ctx, W - PAD - pw, 100, pw, 56, 28);
-  ctx.fillStyle = ready ? '#d1fae5' : '#fef3c7';
+  ctx.fillStyle = ready ? '#E6F5ED' : '#fef3c7';
   ctx.fill();
-  ctx.fillStyle = ready ? '#065f46' : '#b45309';
+  ctx.fillStyle = ready ? '#075B46' : '#b45309';
   ctx.textAlign = 'center';
   ctx.fillText(pillText, W - PAD - pw / 2, 139);
 
@@ -130,30 +130,28 @@ function buildCanvas(c, shopName, shopPhone) {
       rr(ctx, x, cy, CELL_W, CELL_H, 18);
       ctx.fillStyle = '#ffffff';
       ctx.fill();
-      ctx.strokeStyle = '#e2e8f0';
+      ctx.strokeStyle = '#DCE8E0';
       ctx.lineWidth = 2;
       ctx.stroke();
 
       // Label (Sindhi, right)
       ctx.direction = 'rtl';
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#475569';
+      ctx.fillStyle = '#64746C';
       ctx.font = `600 30px ${FONT}`;
       ctx.fillText(label, x + CELL_W - 24, cy + 62, CELL_W / 2);
 
       // Value (left, big)
       ctx.direction = 'ltr';
       ctx.textAlign = 'left';
-      ctx.fillStyle = value ? '#047857' : '#cbd5e1';
+      ctx.fillStyle = value ? '#0B7958' : '#DCE8E0';
       ctx.font = `800 46px ${FONT}`;
       ctx.fillText(String(value || '-'), x + 26, cy + 64, CELL_W / 2 - 20);
     });
     y += Math.ceil(items.length / 2) * (CELL_H + 16) + 10;
   };
 
-  drawSection(S.fullKameez, kameez, '#047857');
-  drawSection(S.styleTitle, style, '#065f46');
-  drawSection(S.fullShalwar, shalwar, '#0f766e');
+  drawSection(S.slipTitle, items, '#0B7958');
 
   if (noteLines.length) {
     const h = notesH - 30;
@@ -176,7 +174,7 @@ function buildCanvas(c, shopName, shopPhone) {
   // Footer
   ctx.direction = 'ltr';
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#64748b';
+  ctx.fillStyle = '#64746C';
   ctx.font = `500 26px ${FONT}`;
   ctx.fillText(shopPhone ? `${shopName}  •  ${shopPhone}` : shopName, W / 2, H - 44, W - PAD * 2);
 

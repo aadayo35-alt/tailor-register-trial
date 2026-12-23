@@ -30,13 +30,13 @@ function buildCanvas(c, payment, shopName, shopPhone) {
   const a = calcAccount(c);
 
   // [Sindhi label, value, color]
-  const rows = [[S.gross, rs(a.gross), '#0f172a']];
+  const rows = [[S.gross, rs(a.gross), '#26352E']];
   if (a.discount > 0) {
     rows.push([S.discount, `- ${rs(a.discount)}`, '#b45309']);
-    rows.push([S.netTotal, rs(a.netTotal), '#0f172a']);
+    rows.push([S.netTotal, rs(a.netTotal), '#26352E']);
   }
-  rows.push([S.receivedSoFar, rs(a.received), '#047857']);
-  rows.push([S.pending, rs(a.pending), a.pending > 0 ? '#b91c1c' : '#047857']);
+  rows.push([S.receivedSoFar, rs(a.received), '#0B7958']);
+  rows.push([S.pending, rs(a.pending), a.pending > 0 ? '#B33B3B' : '#0B7958']);
 
   const heroH = payment ? 250 : 0;
   const H = 300 + heroH + 40 + rows.length * (ROW_H + 14) + 150;
@@ -46,13 +46,13 @@ function buildCanvas(c, payment, shopName, shopPhone) {
   canvas.height = H;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#f1f5f9';
+  ctx.fillStyle = '#F4F8F5';
   ctx.fillRect(0, 0, W, H);
 
   // Header
   const g = ctx.createLinearGradient(0, 0, W, 260);
-  g.addColorStop(0, '#065f46');
-  g.addColorStop(1, '#10b981');
+  g.addColorStop(0, '#075B46');
+  g.addColorStop(1, '#0B7958');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, 270);
   ctx.fillStyle = 'rgba(255,255,255,0.08)';
@@ -63,7 +63,7 @@ function buildCanvas(c, payment, shopName, shopPhone) {
   ctx.textBaseline = 'alphabetic';
   ctx.direction = 'ltr';
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#d1fae5';
+  ctx.fillStyle = '#E6F5ED';
   ctx.font = `600 28px ${FONT}`;
   ctx.fillText(shopName.toUpperCase(), PAD, 70, W - PAD * 2 - 260);
 
@@ -72,7 +72,7 @@ function buildCanvas(c, payment, shopName, shopPhone) {
   ctx.fillText(c.name, PAD, 150, W - PAD * 2 - 20);
 
   ctx.font = `500 30px ${FONT}`;
-  ctx.fillStyle = '#ecfdf5';
+  ctx.fillStyle = '#E6F5ED';
   ctx.fillText(
     [c.phone && `📞 ${c.phone}`, `Suits: ${c.suitCount || 1}`].filter(Boolean).join('    '),
     PAD,
@@ -86,9 +86,9 @@ function buildCanvas(c, payment, shopName, shopPhone) {
   ctx.direction = 'rtl';
   const tw = ctx.measureText(title).width + 56;
   rr(ctx, W - PAD - tw, 28, tw, 56, 28);
-  ctx.fillStyle = '#d1fae5';
+  ctx.fillStyle = '#E6F5ED';
   ctx.fill();
-  ctx.fillStyle = '#065f46';
+  ctx.fillStyle = '#075B46';
   ctx.textAlign = 'center';
   ctx.fillText(title, W - PAD - tw / 2, 67);
 
@@ -105,17 +105,17 @@ function buildCanvas(c, payment, shopName, shopPhone) {
 
     ctx.direction = 'rtl';
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#475569';
+    ctx.fillStyle = '#64746C';
     ctx.font = `600 32px ${FONT}`;
     ctx.fillText(S.paidNow, W - PAD - 34, y + 62);
 
     ctx.direction = 'ltr';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#047857';
+    ctx.fillStyle = '#0B7958';
     ctx.font = `800 84px ${FONT}`;
     ctx.fillText(rs(num(payment.amount)), PAD + 34, y + 150, W - PAD * 2 - 68);
 
-    ctx.fillStyle = '#64748b';
+    ctx.fillStyle = '#64746C';
     ctx.font = `600 30px ${FONT}`;
     ctx.fillText(
       [fmtDate(payment.date), payment.method || 'Cash', payment.note].filter(Boolean).join('   •   '),
@@ -133,13 +133,13 @@ function buildCanvas(c, payment, shopName, shopPhone) {
     rr(ctx, PAD, y, W - PAD * 2, ROW_H, 18);
     ctx.fillStyle = '#ffffff';
     ctx.fill();
-    ctx.strokeStyle = '#e2e8f0';
+    ctx.strokeStyle = '#DCE8E0';
     ctx.lineWidth = 2;
     ctx.stroke();
 
     ctx.direction = 'rtl';
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#475569';
+    ctx.fillStyle = '#64746C';
     ctx.font = `600 32px ${FONT}`;
     ctx.fillText(label, W - PAD - 30, y + 62, (W - PAD * 2) / 2);
 
@@ -154,7 +154,7 @@ function buildCanvas(c, payment, shopName, shopPhone) {
   // Footer (shukriya line nahi)
   ctx.direction = 'ltr';
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#64748b';
+  ctx.fillStyle = '#64746C';
   ctx.font = `500 26px ${FONT}`;
   ctx.fillText(shopPhone ? `${shopName}  •  ${shopPhone}` : shopName, W / 2, H - 50, W - PAD * 2);
 

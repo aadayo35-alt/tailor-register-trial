@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import './index.css';
 import './extra.css';
-import { S } from './sindhi';
+import { S, SINDHI_TAGS } from './sindhi';
 import { buildDetails } from './details';
 import { orderISO } from './report';
 import { syncReminders } from './notifications';
@@ -79,7 +79,7 @@ function QuickTags({ notes, onChange }) {
 
   const addTag = () => {
     const tag = (window.prompt(S.newTag) || '').replace(/[،\n]/g, ' ').trim().slice(0, 40);
-    if (tag && !S.tags.includes(tag) && !custom.includes(tag)) store([...custom, tag]);
+    if (tag && !SINDHI_TAGS.includes(tag) && !custom.includes(tag)) store([...custom, tag]);
   };
 
   const stopPress = () => clearTimeout(timer.current);
@@ -96,7 +96,7 @@ function QuickTags({ notes, onChange }) {
   return (
     <>
       <div className="quick-tags sd" lang="sd">
-        {[...S.tags, ...custom].map((tag) => (
+        {[...SINDHI_TAGS, ...custom].map((tag) => (
           <button
             type="button"
             key={tag}
@@ -136,7 +136,6 @@ const emptyForm = {
   discount: '',
   advance: '',
   advanceMethod: 'Cash',
-  cNumber: '',
   kameezLength: '',
   sleeves: '',
   patti: '',
@@ -149,7 +148,6 @@ const emptyForm = {
   cuff: '',
   design: '',
   kanto: '',
-  sherwani: '',
   collarType: '',
   damanType: '',
   pocketType: '',
@@ -676,13 +674,8 @@ export default function App() {
       `Customer: ${c.name}\n` +
       `Suits: ${c.suitCount || 1} | Status: ${c.status}\n` +
       (c.deliveryDate ? `Delivery: ${c.deliveryDate}\n` : '') +
-      `C#: ${c.cNumber || '-'} | Date: ${fmtDate(c.orderDate || orderISO(c)) || '-'}\n` +
-      Object.entries(buildDetails(c))
-        .map(([key, items]) => {
-          const title = { kameez: S.fullKameez, style: S.styleTitle, shalwar: S.fullShalwar }[key];
-          return `\n*${title}:*\n` + items.map(([label, v]) => `${label}: ${v || '-'}`).join('\n');
-        })
-        .join('\n') +
+      `${S.date}: ${fmtDate(c.orderDate || orderISO(c)) || '-'}\n\n` +
+      buildDetails(c).map(([label, v]) => `${label}: ${v || '-'}`).join('\n') +
       (c.notes ? `\n\n${S.notes}: ${c.notes}` : '');
 
     const cleanPhone = (c.phone || '').replace(/[^0-9]/g, '');
@@ -958,7 +951,7 @@ export default function App() {
       <>
         {splash}
         <div className="app-container">
-          <div className="content" style={{ textAlign: 'center', padding: '80px 16px', color: '#64748b' }}>
+          <div className="content" style={{ textAlign: 'center', padding: '80px 16px', color: '#64746C' }}>
             Data load ho raha hai...
           </div>
         </div>
@@ -1206,7 +1199,7 @@ export default function App() {
 
             {customers.length === 0 && (
               <div className="card" style={{ textAlign: 'center', padding: '24px 14px' }}>
-                <p style={{ color: '#64748b', marginBottom: '12px' }}>Abhi koi customer record nahi hai.</p>
+                <p style={{ color: '#64746C', marginBottom: '12px' }}>Abhi koi customer record nahi hai.</p>
                 <button type="button" className="btn btn-primary" onClick={openAdd}>
                   + Naya Customer Add Karein
                 </button>
@@ -1264,7 +1257,7 @@ export default function App() {
                 className="card"
                 style={{ textAlign: 'center', padding: '28px 14px' }}
               >
-                <p style={{ color: '#64748b', marginBottom: '12px' }}>
+                <p style={{ color: '#64746C', marginBottom: '12px' }}>
                   Abhi koi customer record nahi mila.
                 </p>
                 <button type="button" className="btn btn-primary" onClick={openAdd}>
@@ -1375,7 +1368,7 @@ export default function App() {
                   <input type="text" name={name} value={formData[name] ?? ''} onChange={handleChange} {...props} />
                 </label>
               );
-              const measure = (name) => input(name, S[name === 'kameezLength' || name === 'shalwarLength' ? 'length' : name], { inputMode: 'decimal' });
+              const measure = (name) => input(name, S[{ kameezLength: 'length', shalwarLength: 'shalwar' }[name] || name], { inputMode: 'decimal' });
               const text = (name) => input(name, S[name]);
               const select = (name, label, options, empty = true) => (
                 <label className="slip-row" key={name}>
@@ -1388,85 +1381,32 @@ export default function App() {
                   </select>
                 </label>
               );
-              const box = (title, children) => (
-                <div className="slip-box">
-                  <h3 className="slip-title sd" lang="sd">{title}</h3>
-                  {children}
-                </div>
-              );
               return (
                 <>
-                  <h2 className="slip-head">
-                    {formData.id ? 'Customer Record Edit Karein' : 'Naya Customer & Naap'}
-                  </h2>
-                  {box(S.customerTitle, <>
+                  <h2 className="slip-head sd" dir="rtl">{formData.id ? S.editCustomer : S.newCustomer}</h2>
+                  <div className="slip-box">
+                    <h3 className="slip-title sd" lang="sd">{S.slipTitle}</h3>
                     {input('name', S.name, { required: true })}
                     {input('phone', S.phone, { type: 'tel' })}
-                    {input('cNumber', S.cNumber)}
                     <label className="slip-row">
                       <b className="sd">{S.date}</b>
                       <input type="text" readOnly value={fmtDate(formData.id ? formData.orderDate || orderISO(formData) : todayISO())} />
                     </label>
-                    {input('suitCount', S.suitCount, { type: 'number', min: '1' })}
                     {input('deliveryDate', S.deliveryDate, { type: 'date' })}
+                    {input('suitCount', S.suitCount, { type: 'number', min: '1' })}
+                    {select('silai', S.silai, S.silaiTypes)}
                     {select('status', S.status, { Pending: S.pendingLabel, Ready: S.readyLabel }, false)}
-                  </>)}
-                  {box(S.kameezTitle, ['kameezLength', 'sleeves', 'patti', 'chest', 'wekar', 'collar'].map(measure))}
-                  {box(S.styleTitle, <>
-                    {['plate', 'mundo', 'mori', 'cuff', 'design', 'kanto'].map(text)}
+                    {['kameezLength', 'sleeves', 'patti', 'chest', 'wekar', 'collar'].map(measure)}
                     {select('collarType', S.collarStyle, S.collarTypes)}
+                    {['plate', 'mundo', 'mori', 'cuff', 'design', 'kanto'].map(text)}
                     {select('damanType', S.damanType, S.damanTypes)}
                     {select('pocketType', S.pocket, S.pockets)}
-                    {text('sherwani')}
-                  </>)}
-                  {box(S.shalwarTitle, <>
                     {['shalwarLength', 'pancha'].map(measure)}
                     {select('shalwarType', S.shalwarType, S.shalwarTypes)}
-                    {select('silai', S.silai, S.silaiTypes)}
-                  </>)}
+                  </div>
                 </>
               );
             })()}
-
-            <div className="card">
-              <div className="form-grid">
-                <div className="form-group">
-                  <label>Total Raqam (Rs)</label>
-                  <input type="tel" inputMode="numeric" name="totalAmount" placeholder="Maslan: 4500" value={formData.totalAmount} onChange={handleChange} />
-                </div>
-                <div className="form-group">
-                  <label>Discount / Chhoot (Rs)</label>
-                  <input type="tel" inputMode="numeric" name="discount" placeholder="Maslan: 200" value={formData.discount} onChange={handleChange} />
-                </div>
-              </div>
-              {num(formData.totalAmount) > 0 && (
-                <div className="muted" style={{ marginTop: '-4px' }}>
-                  Net (chhoot ke baad): <strong>{rs(Math.max(0, num(formData.totalAmount) - num(formData.discount)))}</strong>
-                </div>
-              )}
-              {formData.id ? (
-                <div className="form-group">
-                  <label>Payments</label>
-                  <div className="muted">Customers page par &quot;Payment&quot; dabayein</div>
-                </div>
-              ) : (
-                <div className="form-grid">
-                  <div className="form-group">
-                    <label>Advance Mila (Rs)</label>
-                    <input type="tel" inputMode="numeric" name="advance" placeholder="Maslan: 1000" value={formData.advance} onChange={handleChange} />
-                  </div>
-                  <div className="form-group">
-                    <label>Advance Tareeqa</label>
-                    <select name="advanceMethod" value={formData.advanceMethod} onChange={handleChange}>
-                      {PAY_METHODS.map((m) => (
-                        <option key={m} value={m}>{m}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              )}
-
-            </div>
 
             <div className="form-group">
               <label className="sd" lang="sd" dir="rtl">{S.notes}</label>
@@ -1483,8 +1423,57 @@ export default function App() {
             </div>
             <QuickTags notes={formData.notes} onChange={(notes) => setFormData((prev) => ({ ...prev, notes }))} />
 
+            <div className="card">
+              <div className="section-title sd" dir="rtl">{S.account}</div>
+              <div className="form-grid">
+                <div className="form-group">
+                  <label className="sd">{S.gross}</label>
+                  <input type="tel" inputMode="numeric" name="totalAmount" placeholder="Maslan: 4500" value={formData.totalAmount} onChange={handleChange} />
+                </div>
+                <div className="form-group">
+                  <label className="sd">{S.discount}</label>
+                  <input type="tel" inputMode="numeric" name="discount" placeholder="Maslan: 200" value={formData.discount} onChange={handleChange} />
+                </div>
+              </div>
+              {num(formData.totalAmount) > 0 && (
+                <div className="muted" style={{ marginTop: '-4px' }}>
+                  {S.netTotal}: <strong>{rs(Math.max(0, num(formData.totalAmount) - num(formData.discount)))}</strong>
+                </div>
+              )}
+              {formData.id ? (
+                <div className="form-group">
+                  <label className="sd">{S.account}</label>
+                  <div className="muted">{S.payHint}</div>
+                </div>
+              ) : (
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label className="sd">{S.advance}</label>
+                    <input type="tel" inputMode="numeric" name="advance" placeholder="Maslan: 1000" value={formData.advance} onChange={handleChange} />
+                  </div>
+                  <div className="form-group">
+                    <label className="sd">{S.method}</label>
+                    <select name="advanceMethod" value={formData.advanceMethod} onChange={handleChange}>
+                      {PAY_METHODS.map((m) => (
+                        <option key={m} value={m}>{m}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              <div className="money-line sd" dir="rtl">
+                <span>{S.pending}</span>
+                <strong>
+                  {rs(formData.id
+                    ? calcAccount({ ...formData, payments: formData.payments || [] }).pending
+                    : Math.max(0, num(formData.totalAmount) - num(formData.discount) - num(formData.advance)))}
+                </strong>
+              </div>
+            </div>
+
             <button type="submit" className="btn btn-primary">
-              Save Customer Record
+              {S.save}
             </button>
             <div className="form-end-space" />
           </motion.form>
@@ -1588,24 +1577,18 @@ export default function App() {
                 )}
               </div>
 
-              <div className="customer-meta">
-                C#: {selectedCustomer.cNumber || '-'} • Date: {fmtDate(selectedCustomer.orderDate || orderISO(selectedCustomer)) || '-'}
+              <div className="section-title sd" lang="sd" dir="rtl">{S.slipTitle}</div>
+              <div className="customer-meta sd" dir="rtl">
+                {S.date}: {fmtDate(selectedCustomer.orderDate || orderISO(selectedCustomer)) || '-'}
               </div>
-              {Object.entries(buildDetails(selectedCustomer)).map(([key, items]) => (
-                <div key={key}>
-                  <div className="section-title sd" lang="sd" dir="rtl">
-                    {{ kameez: S.fullKameez, style: S.styleTitle, shalwar: S.fullShalwar }[key]}
-                  </div>
-                  <div className="measure-preview sd" lang="sd" dir="rtl">
-                    {items.map(([label, value]) => (
-                      <div key={label}><strong>{label}:</strong> {value || '-'}</div>
-                    ))}
-                  </div>
-                </div>
-              ))}
+              <div className="measure-preview sd" lang="sd" dir="rtl">
+                {buildDetails(selectedCustomer).map(([label, value]) => (
+                  <div key={label}><strong>{label}:</strong> {value || '-'}</div>
+                ))}
+              </div>
 
               {selectedCustomer.notes && (
-                <div className="sd" lang="sd" dir="rtl" style={{ marginTop: '10px', fontSize: '0.9rem', color: '#334155' }}>
+                <div className="sd" lang="sd" dir="rtl" style={{ marginTop: '10px', fontSize: '0.9rem', color: '#26352E' }}>
                   <strong>{S.notes}:</strong> {selectedCustomer.notes}
                 </div>
               )}
@@ -1758,7 +1741,7 @@ export default function App() {
               </div>
 
               {reportRows.length === 0 ? (
-                <div className="card" style={{ textAlign: 'center', color: '#64748b' }}>
+                <div className="card" style={{ textAlign: 'center', color: '#64746C' }}>
                   Is mahine koi customer add nahi hua.
                 </div>
               ) : (
@@ -1829,7 +1812,7 @@ export default function App() {
           >
             <div className="card">
               <h2 style={{ fontSize: '1.05rem', marginBottom: '6px' }}>💾 Data Ka Backup</h2>
-              <p style={{ fontSize: '0.84rem', color: '#475569', marginBottom: '12px' }}>
+              <p style={{ fontSize: '0.84rem', color: '#64746C', marginBottom: '12px' }}>
                 <strong>Backup:</strong> neeche wala button dabayein, phir Google Drive chunein aur Save karein.
                 <br />
                 <strong>Naye phone par:</strong> app install karein, &quot;Backup File se Restore&quot; dabayein aur
@@ -1851,7 +1834,7 @@ export default function App() {
                 onChange={importFile}
               />
               {fileMsg.msg && <div className={`notice ${fileMsg.error ? 'error' : 'ok'}`}>{fileMsg.msg}</div>}
-              <p style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '8px' }}>
+              <p style={{ fontSize: '0.78rem', color: '#64746C', marginTop: '8px' }}>
                 Tip: har hafte ya bare order ke baad backup zaroor lein.
               </p>
             </div>

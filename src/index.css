@@ -9,8 +9,8 @@
 
 html,
 body {
-  background-color: #f1f5f9;
-  color: #0f172a;
+  background-color: #F4F8F5;
+  color: #26352E;
   overscroll-behavior-y: none;
 }
 
@@ -18,14 +18,14 @@ body {
   max-width: 480px;
   margin: 0 auto;
   min-height: 100vh;
-  background: #f8fafc;
+  background: #F4F8F5;
   padding-bottom: 88px;
   box-shadow: 0 0 20px rgba(0, 0, 0, 0.06);
   overflow-x: hidden;
 }
 
 .header {
-  background: linear-gradient(135deg, #065f46, #047857);
+  background: linear-gradient(135deg, #075B46, #0B7958);
   color: #ffffff;
   padding: 18px 16px;
   position: sticky;
@@ -62,20 +62,20 @@ body {
   padding: 12px 8px;
   border-radius: 12px;
   text-align: center;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #DCE8E0;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
   cursor: pointer;
 }
 
 .stat-card h3 {
   font-size: 1.35rem;
-  color: #047857;
+  color: #0B7958;
   font-weight: 800;
 }
 
 .stat-card span {
   font-size: 0.72rem;
-  color: #64748b;
+  color: #64746C;
   font-weight: 600;
 }
 
@@ -83,7 +83,7 @@ body {
   width: 100%;
   padding: 12px 14px;
   border-radius: 10px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #DCE8E0;
   font-size: 0.95rem;
   margin-bottom: 14px;
   background: #ffffff;
@@ -92,7 +92,7 @@ body {
 }
 
 .search-box:focus {
-  border-color: #047857;
+  border-color: #0B7958;
   box-shadow: 0 0 0 3px rgba(4, 120, 87, 0.12);
 }
 
@@ -101,7 +101,7 @@ body {
   border-radius: 12px;
   padding: 14px;
   margin-bottom: 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #DCE8E0;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
 }
 
@@ -115,12 +115,12 @@ body {
 .customer-name {
   font-size: 1.05rem;
   font-weight: 700;
-  color: #0f172a;
+  color: #26352E;
 }
 
 .customer-meta {
   font-size: 0.82rem;
-  color: #475569;
+  color: #64746C;
   margin-top: 2px;
 }
 
@@ -138,19 +138,19 @@ body {
 }
 
 .badge-ready {
-  background: #d1fae5;
-  color: #065f46;
+  background: #E6F5ED;
+  color: #075B46;
 }
 
 .measure-preview {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 6px;
-  background: #f8fafc;
+  background: #F4F8F5;
   padding: 10px;
   border-radius: 8px;
   font-size: 0.82rem;
-  color: #334155;
+  color: #26352E;
   margin: 10px 0;
 }
 
@@ -179,8 +179,8 @@ body {
 }
 
 .filter-btn {
-  background: #e2e8f0;
-  color: #334155;
+  background: #DCE8E0;
+  color: #26352E;
   padding: 8px 6px;
   overflow: hidden;
 }
@@ -193,7 +193,7 @@ body {
 .filter-pill-bg {
   position: absolute;
   inset: 0;
-  background: #047857;
+  background: #0B7958;
   border-radius: 8px;
   z-index: 0;
 }
@@ -204,7 +204,7 @@ body {
 }
 
 .btn-primary {
-  background: #047857;
+  background: #0B7958;
   color: #ffffff;
   width: 100%;
   padding: 13px;
@@ -212,9 +212,9 @@ body {
 }
 
 .btn-outline {
-  background: #f1f5f9;
-  color: #1e293b;
-  border: 1px solid #cbd5e1;
+  background: #F4F8F5;
+  color: #26352E;
+  border: 1px solid #DCE8E0;
 }
 
 .btn-whatsapp {
@@ -224,16 +224,16 @@ body {
 
 .btn-danger {
   background: #fee2e2;
-  color: #b91c1c;
+  color: #B33B3B;
 }
 
 .section-title {
   font-size: 0.9rem;
   font-weight: 700;
-  color: #047857;
+  color: #0B7958;
   margin: 14px 0 8px;
   padding-bottom: 4px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid #DCE8E0;
 }
 
 .form-grid {
@@ -250,7 +250,7 @@ body {
   display: block;
   font-size: 0.78rem;
   font-weight: 600;
-  color: #475569;
+  color: #64746C;
   margin-bottom: 4px;
 }
 
@@ -259,7 +259,7 @@ body {
 .form-group textarea {
   width: 100%;
   padding: 10px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #DCE8E0;
   border-radius: 8px;
   font-size: 0.92rem;
   background: #ffffff;
@@ -270,7 +270,7 @@ body {
 .form-group select:focus,
 .form-group textarea:focus {
   outline: none;
-  border-color: #047857;
+  border-color: #0B7958;
   box-shadow: 0 0 0 3px rgba(4, 120, 87, 0.12);
 }
 
@@ -283,7 +283,7 @@ body {
   max-width: 480px;
   background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(8px);
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid #DCE8E0;
   display: flex;
   padding: 8px 12px;
   gap: 10px;
@@ -298,13 +298,13 @@ body {
   font-weight: 700;
   font-size: 0.88rem;
   cursor: pointer;
-  background: #f1f5f9;
-  color: #475569;
+  background: #F4F8F5;
+  color: #64746C;
   transition: transform 0.14s ease, background-color 0.2s ease, color 0.2s ease;
 }
 
 .nav-btn.active {
-  background: #047857;
+  background: #0B7958;
   color: #ffffff;
 }
 /* ---------- Sindhi (RTL) text ---------- */
@@ -350,14 +350,14 @@ select.sd {
   border-top: none;
 }
 .urgent-row .late {
-  color: #b91c1c;
+  color: #B33B3B;
 }
 
 /* ---------- Status bottom sheet ---------- */
 .sheet-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.45);
+  background: rgba(7, 91, 70, 0.3);
   z-index: 50;
   display: flex;
   align-items: flex-end;
@@ -373,11 +373,11 @@ select.sd {
 .sheet-title {
   font-size: 1rem;
   font-weight: 800;
-  color: #0f172a;
+  color: #26352E;
 }
 .sheet-sub {
   font-size: 0.82rem;
-  color: #64748b;
+  color: #64746C;
   margin: 2px 0 12px;
 }
 .sheet-option {
@@ -388,24 +388,24 @@ select.sd {
   padding: 14px;
   margin-bottom: 8px;
   border-radius: 10px;
-  border: 1px solid #cbd5e1;
-  background: #f8fafc;
+  border: 1px solid #DCE8E0;
+  background: #F4F8F5;
   font-size: 0.95rem;
   font-weight: 700;
-  color: #1e293b;
+  color: #26352E;
   cursor: pointer;
 }
 .sheet-option.current {
-  background: #d1fae5;
-  border-color: #047857;
-  color: #065f46;
+  background: #E6F5ED;
+  border-color: #0B7958;
+  color: #075B46;
 }
 .sheet-cancel {
   width: 100%;
   padding: 12px;
   border: none;
   background: transparent;
-  color: #64748b;
+  color: #64746C;
   font-weight: 700;
   cursor: pointer;
 }
@@ -418,12 +418,12 @@ select.sd {
   margin: 10px 0;
 }
 .notice.ok {
-  background: #ecfdf5;
-  color: #065f46;
+  background: #E6F5ED;
+  color: #075B46;
 }
 .notice.error {
   background: #fef2f2;
-  color: #b91c1c;
+  color: #B33B3B;
 }
 .btn:disabled {
   opacity: 0.55;
@@ -488,7 +488,7 @@ select.sd {
 .bk-card.red {
   background: #fef2f2;
   border-color: #fecaca;
-  color: #b91c1c;
+  color: #B33B3B;
 }
 .bk-card.orange {
   background: #fff7ed;
@@ -496,14 +496,14 @@ select.sd {
   color: #c2410c;
 }
 .bk-card.green {
-  background: #ecfdf5;
+  background: #E6F5ED;
   border-color: #a7f3d0;
-  color: #065f46;
+  color: #075B46;
 }
 
 /* ---------- Highlight (Home se aaye customer par) ---------- */
 .card-highlight {
-  border-color: #047857;
+  border-color: #0B7958;
   animation: cardPulse 1.1s ease-in-out 2;
 }
 @keyframes cardPulse {
@@ -541,7 +541,7 @@ select.sd {
   text-align: center;
   padding: 24px;
   color: #ffffff;
-  background: linear-gradient(135deg, #065f46, #047857);
+  background: linear-gradient(135deg, #075B46, #0B7958);
   animation: splashOut 0.5s ease 1.5s forwards;
 }
 .splash-content {
@@ -569,8 +569,8 @@ select.sd {
 
 /* ---------- Read-only field (Add ki date) ---------- */
 .form-group input[readonly] {
-  background: #f1f5f9;
-  color: #475569;
+  background: #F4F8F5;
+  color: #64746C;
 }
 input[type='date'] {
   min-height: 42px;
@@ -579,17 +579,17 @@ input[type='date'] {
 
 /* ---------- Slip jaisa form (Design B) ---------- */
 .slip {
-  background: #f4efe3;
+  background: #F4F8F5;
   min-height: 70vh;
 }
 .slip-head {
   font-size: 1.05rem;
   margin: 0 0 10px;
-  color: #065f46;
+  color: #075B46;
 }
 .slip-box {
-  background: #fffdf7;
-  border: 2px solid #065f46;
+  background: #FFFFFF;
+  border: 2px solid #075B46;
   border-radius: 14px;
   margin-bottom: 12px;
   overflow: hidden;
@@ -597,8 +597,8 @@ input[type='date'] {
 .slip-title {
   margin: 0;
   padding: 8px 14px;
-  background: #d1fae5;
-  color: #065f46;
+  background: #E6F5ED;
+  color: #075B46;
   font-weight: 700;
   font-size: 1rem;
   direction: rtl;
@@ -611,12 +611,12 @@ input[type='date'] {
   gap: 10px;
   padding: 4px 14px;
   min-height: 48px;
-  border-bottom: 1px dashed #cfc5ab;
+  border-bottom: 1px dashed #DCE8E0;
 }
 .slip-row b {
   flex: 0 0 104px;
   font-size: 0.95rem;
-  color: #334155;
+  color: #26352E;
 }
 .slip-row input,
 .slip-row select {
@@ -629,7 +629,7 @@ input[type='date'] {
   padding: 0 6px;
   font-size: 1rem;
   font-weight: 600;
-  color: #047857;
+  color: #0B7958;
   direction: ltr;
   text-align: left;
   font-family: 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Segoe UI', sans-serif;
@@ -638,15 +638,15 @@ input[type='date'] {
   direction: rtl;
   text-align: right;
   padding: 0 10px;
-  background: #ecfdf5;
+  background: #E6F5ED;
 }
 .slip-row input[readonly] {
-  color: #475569;
+  color: #64746C;
 }
 .slip-row input:focus,
 .slip-row select:focus {
-  outline: 2px solid #047857;
-  background: #ecfdf5;
+  outline: 2px solid #0B7958;
+  background: #E6F5ED;
 }
 .quick-tags {
   display: flex;
@@ -658,10 +658,10 @@ input[type='date'] {
 .tag-chip {
   min-height: 44px;
   padding: 0 14px;
-  border: 1.5px solid #065f46;
+  border: 1.5px solid #075B46;
   border-radius: 999px;
-  background: #fffdf7;
-  color: #065f46;
+  background: #FFFFFF;
+  color: #075B46;
   font-weight: 600;
   font-size: 0.95rem;
   cursor: pointer;
@@ -669,7 +669,7 @@ input[type='date'] {
   -webkit-user-select: none;
 }
 .tag-chip.on {
-  background: #065f46;
+  background: #075B46;
   color: #ffffff;
 }
 .tag-chip.new {
@@ -678,7 +678,7 @@ input[type='date'] {
 .tag-hint {
   padding: 0 14px 12px;
   font-size: 0.78rem;
-  color: #475569;
+  color: #64746C;
 }
 
 /* ---------- 3-button / gesture navigation ke liye neeche ki jagah ---------- */
