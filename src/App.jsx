@@ -1391,10 +1391,10 @@ export default function App() {
                 <div className="slip-row" key={name}>
                   <b className="sd">{S[{ kameezLength: 'length', shalwarLength: 'shalwar' }[name] || name]}</b>
                   <input type="text" inputMode="decimal" name={name} value={formData[name] ?? ''} onChange={handleChange} />
-                  {[['¼', '.25'], ['½', '.5'], ['¾', '.75']].map(([label, part]) => (
+                  {(name === 'cuff' ? [['¼', '.25'], ['½', '.5'], ['¾', '.75']] : [['½', '.5']]).map(([label, part]) => (
                     <button type="button" className="frac" key={part} onClick={() => {
                       const whole = String(formData[name] ?? '').split('.')[0];
-                      if (whole) set(name, whole + part);
+                      if (/^\d+$/.test(whole)) set(name, whole + part);
                     }}>{label}</button>
                   ))}
                 </div>
@@ -1451,7 +1451,8 @@ export default function App() {
                     {select('buttonType', S.buttonType, S.buttonTypes)}
                     {['chest', 'wekar', 'collar'].map(measure)}
                     {select('collarType', S.collarStyle, S.collarTypes)}
-                    {['plate', 'mundo', 'mori', 'cuff', 'design', 'kanto'].map(text)}
+                    {['plate', 'mundo', 'mori', 'cuff', 'kanto'].map(measure)}
+                    {text('design')}
                     {select('damanType', S.damanType, S.damanTypes)}
                     {select('pocketType', S.pocket, S.pockets)}
                     {['shalwarLength', 'pancha'].map(measure)}
