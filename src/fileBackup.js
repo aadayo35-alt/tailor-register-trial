@@ -1,3 +1,4 @@
+import { tr } from './lang';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -32,7 +33,7 @@ export async function exportBackupFile(customers, extras = {}) {
       await Share.share({
         title: `${extras.profile?.shopName || 'Tailor Register'} Backup`,
         files: [uri],
-        dialogTitle: 'Google Drive chunein aur Save karein',
+        dialogTitle: tr('Google Drive chunein aur Save karein'),
       });
     } catch (err) {
       // Kuch Android phones Drive me save hone ke baad bhi "cancel" bhej dete hain.
@@ -57,12 +58,12 @@ export async function readBackupFile(file) {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error('Ye file sahi backup file nahi hai');
+    throw new Error(tr('Ye file sahi backup file nahi hai'));
   }
   const list = Array.isArray(data) ? data : data?.customers;
-  if (!Array.isArray(list)) throw new Error('Is file me customers ka data nahi mila');
+  if (!Array.isArray(list)) throw new Error(tr('Is file me customers ka data nahi mila'));
   const valid = list.filter((c) => c && c.id && typeof c.name === 'string');
-  if (!valid.length) throw new Error('Is file me koi customer nahi mila');
+  if (!valid.length) throw new Error(tr('Is file me koi customer nahi mila'));
   const profile = data && !Array.isArray(data) && typeof data.profile === 'object' ? data.profile : null;
   return { customers: valid, profile };
 }

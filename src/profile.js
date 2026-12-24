@@ -1,3 +1,4 @@
+import { tr } from './lang';
 // Dukaan ka profile (naam, maalik, mobile). Phone me hi save hota hai.
 const KEY = 'tailor_register_profile_v1';
 
@@ -39,10 +40,10 @@ export const saveProfile = (raw) => {
 
 export const validateProfile = (f) => {
   const e = {};
-  if (!String(f.shopName || '').trim()) e.shopName = 'Dukaan ka naam likhna zaroori hai.';
-  if (!String(f.ownerName || '').trim()) e.ownerName = 'Maalik ka naam likhna zaroori hai.';
+  if (!String(f.shopName || '').trim()) e.shopName = tr('Dukaan ka naam likhna zaroori hai.');
+  if (!String(f.ownerName || '').trim()) e.ownerName = tr('Maalik ka naam likhna zaroori hai.');
   if (String(f.phone || '').replace(/\D/g, '').length < 10) {
-    e.phone = 'Sahi mobile number likhein (kam az kam 10 ginti).';
+    e.phone = tr('Sahi mobile number likhein (kam az kam 10 ginti).');
   }
   return e;
 };

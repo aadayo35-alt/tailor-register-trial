@@ -23,6 +23,25 @@ export const setLang = (v) => {
 
 // Asal (Hinglish) lafz -> [English, Sindhi]
 const D = {
+ 'OK': ['OK', 'ٺيڪ آهي'],
+ 'Digital Tailor & Measurement Register': ['Digital Tailor & Measurement Register', 'درزي ۽ ماپ جو رجسٽر'],
+ 'Bank': ['Bank', 'بينڪ'],
+ 'Other': ['Other', 'ٻيو'],
+ 'Easypaisa': ['Easypaisa', 'ايزي پئسا'],
+ 'JazzCash': ['JazzCash', 'جاز ڪيش'],
+ 'Ye file sahi backup file nahi hai': ['This is not a valid backup file', 'هي صحيح بيڪ اپ فائل ناهي'],
+ 'Is file me customers ka data nahi mila': ['No customer data in this file', 'هن فائل ۾ گراهڪن جي ڊيٽا ناهي'],
+ 'Is file me koi customer nahi mila': ['No customer found in this file', 'هن فائل ۾ ڪو گراهڪ نه مليو'],
+ 'Google Drive chunein aur Save karein': ['Choose Google Drive and save', 'گوگل ڊرائيو چونڊي محفوظ ڪريو'],
+ 'Dukaan ka naam likhna zaroori hai.': ['Please enter the shop name.', 'دڪان جو نالو لکو.'],
+ 'Maalik ka naam likhna zaroori hai.': ['Please enter the owner name.', 'مالڪ جو نالو لکو.'],
+ 'Sahi mobile number likhein (kam az kam 10 ginti).': ['Enter a valid number (at least 10 digits).', 'صحيح موبائل نمبر لکو (گهٽ ۾ گهٽ 10 انگ).'],
+ "Advance": ["Advance", "اڳواٽ"],
+ "Delete payment": ["Delete payment", "پئسا ختم ڪريو"],
+ "Edit payment": ["Edit", "تبديلي"],
+ "Send sizes": ["Send sizes", "ماپ موڪليو"],
+ "Change sizes": ["Change sizes", "ماپ بدلايو"],
+ "Delete customer": ["Delete customer", "گراهڪ ختم ڪريو"],
  "+ Naya Customer Add Karein": ["+ Add new customer", "+ نئون گراهڪ شامل ڪريو"],
  "📥 Purane backup se data wapas laayein": ["📥 Restore old backup", "📥 پراڻي ڊيٽا واپس آڻيو"],
  "📤 Backup File Banayein (Drive me Save)": ["📤 Make backup file (save to Drive)", "📤 بيڪ اپ فائل ٺاهيو (ڊرائيو ۾)"],
@@ -53,7 +72,6 @@ const D = {
  "Profile aur Unlock": ["Profile and unlock", "پروفائيل ۽ تالو"],
  "Hisaab / Wasooli": ["Accounts", "حساب / وصولي"],
  "Monthly Report": ["Monthly report", "مهيني جي رپورٽ"],
- "🔒 Trial limit poori ho gayi": ["🔒 Trial limit reached", "🔒 آزمائشي حد پوري ٿي وئي"],
  "🧪 Trial version": ["🧪 Trial version", "🧪 آزمائشي ورزن"],
  " • ab sirf dekh sakte hain aur backup le sakte hain": [" • view and backup only", " • هاڻي رڳو ڏسو ۽ بيڪ اپ وٺو"],
  " • ab naye customer add nahi ho sakte": [" • no new customers", " • نوان گراهڪ شامل نٿا ٿين"],
@@ -99,7 +117,7 @@ const D = {
  "Pending": ["Pending", "باقي"],
  "Ready": ["Ready", "تيار"],
  "All": ["All", "سڀ"],
- "Cash": ["Cash", "نقد"],
+ "Cash": ["Cash", "روڪ"],
  "Late ({n} din)": ["Late ({n} days)", "دير ({n} ڏينهن)"],
  "Aaj": ["Today", "اڄ"],
  "Kal": ["Tomorrow", "سڀاڻي"],
@@ -317,13 +335,15 @@ const D = {
  ]
 };
 
+const HI = { 'Edit payment': 'Badlein', 'Send sizes': 'Naap bhejein', 'Change sizes': 'Naap badlein', 'Delete payment': 'Payment mitayein', 'Delete customer': 'Customer mitayein' };
 export const tr = (s, vars = {}) => {
-  const text = lang === 'hi' || !D[s] ? s : D[s][lang === 'en' ? 0 : 1];
+  const text = lang === 'hi' || !D[s] ? (lang === 'hi' && HI[s]) || s : D[s][lang === 'en' ? 0 : 1];
   return Object.entries(vars).reduce((out, [k, v]) => out.replace(`{${k}}`, v), text);
 };
 
 // Form ke labels: [English, Hinglish]
 const labels = {
+  kameez: ['Qameez', 'Qameez'],
   buttonType: ['Button type', 'Button ki qisam'],
   slipTitle: ['Measurement slip', 'Naap ki parchi'], name: ['Name', 'Naam'], phone: ['Mobile number', 'Mobile number'],
   date: ['Date', 'Tareekh'], deliveryDate: ['Delivery date', 'Dene ki tareekh'], suitCount: ['Suits', 'Kitne suit'],

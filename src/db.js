@@ -4,6 +4,8 @@ import { Capacitor } from '@capacitor/core';
 
 const DB_NAME = 'ustad_paral_fogi';
 const OLD_KEY = 'ustad_paral_fogi_customers_v1'; // purana localStorage data
+// Nishaan: SQLite band hone par localStorage me naya kaam hua hai, jo database me dalna baaki hai.
+const PENDING_KEY = 'ustad_paral_fogi_pending_local';
 
 // SQLite ON hai. Kabhi band karna ho to USE_SQLITE = false karein (app localStorage par chalegi).
 const USE_SQLITE = true;
@@ -76,6 +78,21 @@ async function doLoad() {
 
       let rows = (await conn.query('SELECT data FROM customers')).values || [];
 
+      // Pichli baar SQLite start na hui ho to us waqt ka kaam pehle database me milate hain.
+      // Jo record zyada naya (ya barabar) ho wohi rehta hai. Database se kuch delete nahi hota.
+      if (localStorage.getItem(PENDING_KEY)) {
+        const saved = new Map(rows.map((r) => JSON.parse(r.data)).map((c) => [String(c.id), c]));
+        const newer = readLocal().filter((c) => {
+          const inDb = saved.get(String(c.id));
+          return !inDb || (Number(c.updatedAt) || 0) >= (Number(inDb.updatedAt) || 0);
+        });
+        if (newer.length) {
+          await conn.executeSet(newer.map((c) => ({ statement: UPSERT, values: row(c) })));
+          rows = (await conn.query('SELECT data FROM customers')).values || [];
+        }
+        localStorage.removeItem(PENDING_KEY);
+      }
+
       // Agar database khali ho lekin localStorage ki copy me data ho (pehli baar ya DB kharab hone par),
       // to wahan se wapas le aate hain. Dono khali hon to kuch nahi hota.
       if (rows.length === 0) {
@@ -91,6 +108,9 @@ async function doLoad() {
       return list.sort((a, b) => Number(b.id) - Number(a.id));
     } catch (err) {
       console.warn('SQLite start nahi hui, localStorage use ho raha hai', err);
+      // Database ka milaap adhoora reh gaya ho to nishaan waisa hi rehta hai.
+      conn = null;
+      cache.clear();
     }
   }
 
@@ -109,7 +129,9 @@ export async function syncCustomers(list) {
   if (!mode) return;
 
   if (mode === 'local') {
+    const changed = list.length !== cache.size || list.some((c) => cache.get(String(c.id)) !== JSON.stringify(c));
     localStorage.setItem(OLD_KEY, JSON.stringify(list));
+    if (changed && Capacitor.isNativePlatform()) localStorage.setItem(PENDING_KEY, '1');
     return;
   }
 

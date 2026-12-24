@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import './index.css';
 import './extra.css';
 import { S, SINDHI_TAGS } from './sindhi';
+import { showAlert, askConfirm, askText } from './dialog';
 import { tr, lang, LANGS, setLang } from './lang';
 import { buildDetails } from './details';
 import { orderISO } from './report';
@@ -81,8 +82,8 @@ function QuickTags({ notes, onChange }) {
     );
   };
 
-  const addTag = () => {
-    const tag = (window.prompt(S.newTag) || '').replace(/[،\n]/g, ' ').trim().slice(0, 40);
+  const addTag = async () => {
+    const tag = ((await askText(S.newTag)) || '').replace(/[،\n]/g, ' ').trim().slice(0, 40);
     if (tag && !SINDHI_TAGS.includes(tag) && !custom.includes(tag)) store([...custom, tag]);
   };
 
@@ -91,9 +92,9 @@ function QuickTags({ notes, onChange }) {
     stopPress();
     longPressed.current = false;
     if (!custom.includes(tag)) return;
-    timer.current = setTimeout(() => {
+    timer.current = setTimeout(async () => {
       longPressed.current = true;
-      if (window.confirm(`"${tag}" ٽيگ هٽايون؟`)) store(custom.filter((t) => t !== tag));
+      if (await askConfirm(`"${tag}" ✕ ؟`)) store(custom.filter((t) => t !== tag));
     }, 600);
   };
 
@@ -118,7 +119,7 @@ function QuickTags({ notes, onChange }) {
             {tag}
           </button>
           {custom.includes(tag) && (
-            <button type="button" className="frac" onClick={() => window.confirm(`"${tag}" ✕ ؟`) && store(custom.filter((t) => t !== tag))}>✕</button>
+            <button type="button" className="frac" onClick={async () => (await askConfirm(`"${tag}" ✕ ؟`)) && store(custom.filter((t) => t !== tag))}>✕</button>
           )}
           </span>
         ))}
@@ -187,6 +188,9 @@ const STATUS_OPTIONS = [
   { value: 'Pending', label: tr('⏳ Pending') },
   { value: 'Ready', label: tr('✅ Ready') },
 ];
+
+// Default tagline zaban ke mutabiq; apni likhi hui waisi hi.
+const showTag = (t) => (!t || t === DEFAULT_TAGLINE ? tr(DEFAULT_TAGLINE) : t);
 
 const FILTERS = ['All', 'Pending', 'Ready', 'Baaki'];
 
@@ -499,12 +503,12 @@ export default function App() {
     setTab('form');
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     const sizes = ['kameezLength', 'sleeves', 'patti', 'chest', 'wekar', 'collar', 'shalwarLength', 'pancha'];
-    if (sizes.some((k) => parseFloat(formData[k]) > 80) && !window.confirm(tr('Ye naap bohat bara lag raha hai. Phir bhi save karein?'))) return;
+    if (sizes.some((k) => parseFloat(formData[k]) > 80) && !(await askConfirm(tr('Ye naap bohat bara lag raha hai. Phir bhi save karein?')))) return;
     if (!formData.name.trim()) {
-      alert(tr('Customer ka naam likhna zaroori hai.'));
+      showAlert(tr('Customer ka naam likhna zaroori hai.'));
       return;
     }
     const isEdit = Boolean(formData.id);
@@ -516,16 +520,16 @@ export default function App() {
     const disc = Math.round(num(formData.discount));
     const adv = Math.round(num(formData.advance));
     if (disc > 0 && total <= 0) {
-      alert(tr('Pehle total raqam likhein, phir discount.'));
+      showAlert(tr('Pehle total raqam likhein, phir discount.'));
       return;
     }
     if (disc > total) {
-      alert(tr('Discount total raqam se zyada nahi ho sakta.'));
+      showAlert(tr('Discount total raqam se zyada nahi ho sakta.'));
       return;
     }
     const net = total - disc;
     if (total > 0 && adv > net) {
-      alert(tr('Advance (discount ke baad wali raqam) se zyada nahi ho sakta.'));
+      showAlert(tr('Advance (discount ke baad wali raqam) se zyada nahi ho sakta.'));
       return;
     }
     // eslint-disable-next-line no-unused-vars
@@ -578,12 +582,12 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [deleted]);
 
-  const handleDelete = (id) => {
+  const handleDelete = async (id) => {
     if (editsLocked) {
       setLockOpen(true);
       return;
     }
-    if (window.confirm(tr('Kya aap waqai is customer ka record delete karna chahte hain?'))) {
+    if ((await askConfirm(tr('Kya aap waqai is customer ka record delete karna chahte hain?')))) {
       setDeleted(customers.find((c) => c.id === id) || null);
       setCustomers((prev) => prev.filter((c) => c.id !== id));
       if (selectedId === id) {
@@ -636,7 +640,7 @@ export default function App() {
     openSheet(`pay:${customerId}`);
   };
 
-  const savePayment = (id) => {
+  const savePayment = async (id) => {
     const c = customers.find((x) => x.id === id);
     if (!c) return;
     const amt = Math.round(num(payForm.amount));
@@ -650,7 +654,7 @@ export default function App() {
     if (
       hasTotal(c) &&
       amt > bal &&
-      !window.confirm(tr('Baaki sirf {bal} hai, aap {amt} likh rahe hain. Phir bhi save karein?', { bal: rs(bal), amt: rs(amt) }))
+      !(await askConfirm(tr('Baaki sirf {bal} hai, aap {amt} likh rahe hain. Phir bhi save karein?', { bal: rs(bal), amt: rs(amt) })))
     ) {
       return;
     }
@@ -674,12 +678,12 @@ export default function App() {
     closeSheet();
   };
 
-  const deletePayment = (customerId, paymentId) => {
+  const deletePayment = async (customerId, paymentId) => {
     if (editsLocked) {
       setLockOpen(true);
       return;
     }
-    if (!window.confirm(tr('Ye payment delete karein?'))) return;
+    if (!(await askConfirm(tr('Ye payment delete karein?')))) return;
     setCustomers((prev) =>
       prev.map((x) =>
         x.id === customerId
@@ -722,14 +726,14 @@ export default function App() {
   // ---------- Rasid aur yaad dehani ----------
   const sendReceipt = async (c, p) => {
     if (!p) {
-      alert(tr('Is customer ki abhi koi payment nahi hai.'));
+      showAlert(tr('Is customer ki abhi koi payment nahi hai.'));
       return;
     }
     try {
       await shareReceiptImage(c, p, profile);
     } catch (err) {
       if (err?.name === 'AbortError' || /cancel/i.test(err?.message || '')) return;
-      alert(tr('Rasid nahi ban saki'));
+      showAlert(tr('Rasid nahi ban saki'));
     }
   };
 
@@ -739,13 +743,13 @@ export default function App() {
 
   const exportReportCsv = async (rows) => {
     if (!rows.length) {
-      alert(tr('Is mahine ka koi customer nahi hai.'));
+      showAlert(tr('Is mahine ka koi customer nahi hai.'));
       return;
     }
     try {
       await downloadMonthlyCsv(rows, reportMonth);
     } catch (err) {
-      alert(tr('CSV nahi ban saki'));
+      showAlert(tr('CSV nahi ban saki'));
     }
   };
 
@@ -760,9 +764,9 @@ export default function App() {
       // Android share menu ye nahi batata ke file asal me save hui ya nahi, isliye user se pooch lete hain.
       const saved =
         how === 'downloaded' ||
-        window.confirm(
+        (await askConfirm(
           tr('Kya backup file Google Drive ya phone me save ho gayi?')
-        );
+        ));
       if (saved) {
         updateMeta({ lastFileBackupAt: Date.now() });
         setFileMsg({ msg: tr('✅ Backup mukammal. Home par backup ki tareekh update ho gayi.'), error: false });
@@ -894,7 +898,7 @@ export default function App() {
       onClick={() => openStatus(c.id)}
       title={tr('Status chunne ke liye tap karein')}
     >
-      {c.status} ▾
+      {tr(c.status)} ▾
     </motion.span>
   );
 
@@ -906,23 +910,13 @@ export default function App() {
       <div style={{ margin: '8px 0 2px' }}>
         <div className="money-line" style={{ margin: 0 }}>
           <span>
-            Total: {rs(a.netTotal)}
+            {tr('Total')}: {rs(a.netTotal)}
             {a.discount > 0 && <span className="disc-line"> ({tr('chhoot')} {rs(a.discount)})</span>}
             {' | '}{tr('Mila')}: {rs(a.received)}
+            {' | '}{tr('Baaki')}: {rs(a.pending)}
           </span>
           {a.gross > 0 && <span className={`pay-badge pay-${st}`}>{PAY_LABEL[a.status]}</span>}
         </div>
-        {a.gross > 0 && (
-          <>
-            <div className={`pay-progress ${st}`}>
-              <i style={{ width: `${a.pct}%` }} />
-            </div>
-            <div className="pay-text">
-              <span>{a.pct}% mila</span>
-              <span>{a.pending > 0 ? `${tr('Baaki')} ${rs(a.pending)}` : tr('Poori raqam mil gayi')}</span>
-            </div>
-          </>
-        )}
       </div>
     );
   };
@@ -964,7 +958,7 @@ export default function App() {
     <div className="splash" aria-hidden="true">
       <div className="splash-content">
         <div className="splash-title">{profile?.shopName || 'Tailor Register'}</div>
-        <div className="splash-sub">{profile?.tagline || DEFAULT_TAGLINE}</div>
+        <div className="splash-sub">{showTag(profile?.tagline)}</div>
       </div>
     </div>
   ) : null;
@@ -1072,7 +1066,7 @@ export default function App() {
                           ? tr('Hisaab / Wasooli')
                           : tab === 'report'
                             ? tr('Monthly Report')
-                            : profile.tagline}
+                            : showTag(profile.tagline)}
             </p>
             {tab === 'home' && (
               <div className="hdr-owner">
@@ -1117,7 +1111,7 @@ export default function App() {
               <div className={`trial-card ${locked ? 'locked' : ''}`}>
                 <div className="trial-title">{locked ? tr('🔒 Trial limit poori ho gayi') : tr('🧪 Trial version')}</div>
                 <div className="trial-sub">
-                  Customers: {customers.length}/{TRIAL_LIMIT}
+                  {tr('Customers')}: {customers.length}/{TRIAL_LIMIT}
                   {locked
                     ? LOCK_EDITS_AT_LIMIT
                       ? tr(' • ab sirf dekh sakte hain aur backup le sakte hain')
@@ -1265,7 +1259,7 @@ export default function App() {
                         className="filter-pill-bg"
                       />
                     )}
-                    <span className="filter-label">{st}</span>
+                    <span className="filter-label">{tr(st)}</span>
                   </button>
                 );
               })}
@@ -1427,7 +1421,7 @@ export default function App() {
                     ))}
                   </div>
                   <div className="slip-box" hidden={step === 3}>
-                    <h3 className="slip-title sd" lang="sd">{S.slipTitle}</h3>
+                    <h3 className="slip-title sd" lang="sd">{step === 1 ? tr('Customer') : S.slipTitle}</h3>
                     <div hidden={step !== 1}>
                     {input('name', S.name, { required: true })}
                     {input('phone', S.phone, { type: 'tel' })}
@@ -1548,7 +1542,7 @@ export default function App() {
               {step > 1 && <button type="button" key="back" className="btn btn-outline" onClick={() => setStep(step - 1)}>{S.back}</button>}
               {step < 3 && (
                 <button type="button" key="next" className="btn btn-primary" onClick={() => {
-                  if (!String(formData.name).trim()) return window.alert(S.name + ' ؟');
+                  if (!String(formData.name).trim()) return showAlert(S.name + ' ؟');
                   setStep(step + 1);
                   window.scrollTo(0, 0);
                 }}>{S.next}</button>
@@ -1573,7 +1567,7 @@ export default function App() {
                   <div className="customer-name">{selectedCustomer.name}</div>
                   <div className="customer-meta">
                     {selectedCustomer.phone || 'No Phone'} • {tr('Suits')}: {selectedCustomer.suitCount || 1}
-                    {selectedCustomer.deliveryDate ? ` • 📅 ${selectedCustomer.deliveryDate}` : ''}
+                    {selectedCustomer.deliveryDate ? ` • ${S.deliveryDate}: ${fmtDate(selectedCustomer.deliveryDate)}` : ''}
                   </div>
                 </div>
                 {renderBadge(selectedCustomer)}
@@ -1582,71 +1576,18 @@ export default function App() {
               <div className="section-title">{tr('Payment / Hisaab')}</div>
               {(() => {
                 const a = calcAccount(selectedCustomer);
-                const st = a.status.toLowerCase();
+                const has = a.gross > 0;
                 return (
-                  <>
-                    <div className="pay-sum">
-                      <div>
-                        {tr('Total')}
-                        <strong>{a.gross > 0 ? rs(a.gross) : '-'}</strong>
-                      </div>
-                      {a.discount > 0 && (
-                        <div>
-                          {tr('Chhoot')}
-                          <strong>{rs(a.discount)}</strong>
-                        </div>
-                      )}
-                      {a.discount > 0 && (
-                        <div>
-                          {tr('Net')}
-                          <strong>{rs(a.netTotal)}</strong>
-                        </div>
-                      )}
-                      <div>
-                        {tr('Mila')}
-                        <strong>{rs(a.received)}</strong>
-                      </div>
-                      <div className={a.pending > 0 ? 'due' : ''}>
-                        {tr('Baaki')}
-                        <strong>{a.gross > 0 ? rs(a.pending) : '-'}</strong>
-                      </div>
-                    </div>
-                    {a.gross > 0 && (
-                      <>
-                        <div className={`pay-progress ${st}`}>
-                          <i style={{ width: `${a.pct}%` }} />
-                        </div>
-                        <div className="pay-text" style={{ marginBottom: '6px' }}>
-                          <span>{a.pct}% mila</span>
-                          <span className={`pay-badge pay-${st}`}>{PAY_LABEL[a.status]}</span>
-                        </div>
-                      </>
-                    )}
-                  </>
+                  <div className="pay-sum two">
+                    <div>{tr('Total')}<strong>{has ? rs(a.gross) : '-'}</strong></div>
+                    <div>{tr('Chhoot')}<strong>{has ? rs(a.discount) : '-'}</strong></div>
+                    <div>{tr('Mila')}<strong>{rs(a.received)}</strong></div>
+                    <div className={a.pending > 0 ? 'due' : ''}>{tr('Baaki')}<strong>{has ? rs(a.pending) : '-'}</strong></div>
+                  </div>
                 );
               })()}
-              {(selectedCustomer.payments || []).map((p) => (
-                <div className="pay-row" key={p.id}>
-                  <span>
-                    {p.date} • <strong>{rs(num(p.amount))}</strong>
-                    {p.method ? ` • ${p.method}` : ''}
-                    {p.note ? ` • ${p.note}` : ''}
-                  </span>
-                  <span className="pay-actions">
-                    <button type="button" className="pay-btn" onClick={() => openEditPay(selectedCustomer.id, p)} aria-label="Edit payment">
-                      ✏️
-                    </button>
-                    <button type="button" className="pay-btn" onClick={() => sendReceipt(selectedCustomer, p)} aria-label="Rasid">
-                      🧾
-                    </button>
-                    <button type="button" className="pay-del" onClick={() => deletePayment(selectedCustomer.id, p.id)} aria-label="Delete payment">
-                      🗑
-                    </button>
-                  </span>
-                </div>
-              ))}
               <div className="btn-row">
-                <button type="button" className="btn btn-outline" onClick={() => openPay(selectedCustomer.id)}>
+                <button type="button" className="btn btn-primary" onClick={() => openPay(selectedCustomer.id)}>
                   {tr('💰 Payment add karein')}
                 </button>
                 {balanceOf(selectedCustomer) > 0 && (
@@ -1655,12 +1596,22 @@ export default function App() {
                   </button>
                 )}
               </div>
+              {(selectedCustomer.payments || []).map((p) => (
+                <div className="pay-block" key={p.id}>
+                  <div><strong>{rs(num(p.amount))}</strong> • {[fmtDate(p.date), p.method && tr(p.method), p.note && tr(p.note)].filter(Boolean).join(' • ')}</div>
+                  <div className="btn-row">
+                    <button type="button" className="btn btn-outline" onClick={() => sendReceipt(selectedCustomer, p)}>{tr('🧾 Rasid')}</button>
+                    <button type="button" className="btn btn-outline" onClick={() => openEditPay(selectedCustomer.id, p)}>✏️ {tr('Edit payment')}</button>
+                    <button type="button" className="btn btn-danger" onClick={() => deletePayment(selectedCustomer.id, p.id)}>🗑 {tr('Delete payment')}</button>
+                  </div>
+                </div>
+              ))}
 
               <div className="section-title sd" lang="sd" dir="rtl">{S.slipTitle}</div>
               <div className="customer-meta sd" dir="rtl">
                 {S.date}: {fmtDate(selectedCustomer.orderDate || orderISO(selectedCustomer)) || '-'}
               </div>
-              <div className="measure-preview sd" lang="sd" dir="rtl">
+              <div className="slip-list sd" lang="sd" dir="rtl">
                 {buildDetails(selectedCustomer).map(([label, value]) => (
                   <div key={label}><strong>{label}:</strong> {value || '-'}</div>
                 ))}
@@ -1674,13 +1625,15 @@ export default function App() {
 
               <div className="btn-row" style={{ marginTop: '16px' }}>
                 <button type="button" className="btn btn-whatsapp" onClick={() => shareOnWhatsApp(selectedCustomer)}>
-                  {tr('Share WhatsApp')}
+                  📤 {tr('Send sizes')}
                 </button>
                 <button type="button" className="btn btn-outline" onClick={() => handleEdit(selectedCustomer)}>
-                  {tr('Edit')}
+                  ✏️ {tr('Change sizes')}
                 </button>
+              </div>
+              <div className="btn-row" style={{ marginTop: '28px' }}>
                 <button type="button" className="btn btn-danger" onClick={() => handleDelete(selectedCustomer.id)}>
-                  {tr('Delete')}
+                  🗑 {tr('Delete customer')}
                 </button>
               </div>
             </div>
@@ -1698,6 +1651,10 @@ export default function App() {
           >
             <div className="hisaab-cards">
               <div className="hisaab-card recv">
+                <b>{rs(receivedToday)}</b>
+                <span>{tr('Aaj wasool')}</span>
+              </div>
+              <div className="hisaab-card recv">
                 <b>{rs(totals.received)}</b>
                 <span>{tr('Total Received')}</span>
               </div>
@@ -1705,41 +1662,21 @@ export default function App() {
                 <b>{rs(totals.pending)}</b>
                 <span>{tr('Total Pending')}</span>
               </div>
-              <div className="hisaab-card disc">
-                <b>{rs(totals.discount)}</b>
-                <span>{tr('Total Discount')}</span>
-              </div>
             </div>
-            <div className="hisaab-cards two">
-              <div className="hisaab-card recv">
-                <b>{rs(receivedToday)}</b>
-                <span>{tr('Aaj wasool')}</span>
-              </div>
-              <div className="hisaab-card recv">
-                <b>{rs(receivedThisMonth)}</b>
-                <span>{tr('Is mahine wasool')}</span>
-              </div>
+            <div className="muted">
+              {tr('Total Discount')}: {rs(totals.discount)} • {tr('Is mahine wasool')}: {rs(receivedThisMonth)}
             </div>
 
             <div className="card">
               <div className="section-title" style={{ marginTop: 0 }}>
-                {tr('✅ Ready hai, wasooli baaki')} ({readyUnpaid.length})
-              </div>
-              {readyUnpaid.length === 0 ? (
-                <div className="muted">{tr('Koi nahi.')}</div>
-              ) : (
-                readyUnpaid.map(renderHisaabItem)
-              )}
-            </div>
-
-            <div className="card">
-              <div className="section-title" style={{ marginTop: 0 }}>
-                {tr('Sab se zyada baaki')}
+                {tr('Total Pending')} ({baakiSorted.length})
               </div>
               {baakiSorted.length === 0 ? (
                 <div className="muted">{tr('Koi baaki raqam nahi.')}</div>
               ) : (
-                baakiSorted.slice(0, 10).map(renderHisaabItem)
+                [...baakiSorted]
+                  .sort((x, y) => Number(y.status === 'Ready') - Number(x.status === 'Ready'))
+                  .map(renderHisaabItem)
               )}
             </div>
 
@@ -1751,21 +1688,19 @@ export default function App() {
                 <div className="muted">{tr('Abhi koi payment nahi.')}</div>
               ) : (
                 recentPayments.map(({ c, p }) => (
-                  <div className="pay-row" key={`${c.id}-${p.id}`}>
+                  <div className="pay-row wrap" key={`${c.id}-${p.id}`}>
                     <span>
                       <strong>{c.name}</strong> • {rs(num(p.amount))}
                       <small className="hisaab-sub">
-                        {p.date}
-                        {p.method ? ` • ${p.method}` : ''}
-                        {p.note ? ` • ${p.note}` : ''}
+                        {[fmtDate(p.date), p.method && tr(p.method), p.note && tr(p.note)].filter(Boolean).join(' • ')}
                       </small>
                     </span>
                     <span className="pay-actions">
                       <button type="button" className="pay-btn" onClick={() => openEditPay(c.id, p)} aria-label="Edit payment">
-                        ✏️
+                        ✏️ {tr('Edit payment')}
                       </button>
                       <button type="button" className="pay-btn" onClick={() => sendReceipt(c, p)} aria-label="Rasid">
-                        🧾
+                        {tr('🧾 Rasid')}
                       </button>
                     </span>
                   </div>
@@ -2115,7 +2050,7 @@ export default function App() {
                       className={`method-chip ${payForm.method === m ? 'on' : ''}`}
                       onClick={() => setPayForm((p) => ({ ...p, method: m }))}
                     >
-                      {m}
+                      {tr(m)}
                     </button>
                   ))}
                 </div>

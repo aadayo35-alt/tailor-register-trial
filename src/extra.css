@@ -354,3 +354,19 @@ html:not([data-lang='sd']) .slip .sd { direction: ltr; text-align: left; }
 .hdr-gear { margin-left: 0; margin-inline-start: auto; }
 html[dir='rtl'] .back-btn { transform: scaleX(-1); }
 html:not([data-lang='sd']) [dir='rtl'], html:not([data-lang='sd']) label.sd { direction: ltr; text-align: left; }
+
+.pay-sum.two { grid-template-columns: repeat(2, 1fr); }
+.pay-block { border-top: 1px dashed #DCE8E0; padding: 10px 0; }
+.pay-block .btn { min-height: 46px; }
+.pay-row.wrap { flex-wrap: wrap; }
+.slip-list > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 4px; border-bottom: 1px dashed #DCE8E0; font-size: 1.05rem; }
+
+/* ---------- App ke popup ---------- */
+.dlg-back { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(7, 91, 70, 0.35); }
+.dlg-box { width: 100%; max-width: 360px; background: #FFFFFF; border: 1px solid #DCE8E0; border-radius: 18px; padding: 20px 16px 16px; box-shadow: 0 10px 30px rgba(7, 91, 70, 0.25); }
+.dlg-text { font-size: 1.05rem; line-height: 1.6; color: #26352E; text-align: center; margin-bottom: 16px; }
+.dlg-input { width: 100%; min-height: 46px; padding: 8px 12px; margin-bottom: 14px; font-size: 1rem; border: 2px solid #0B7958; border-radius: 9px; }
+.dlg-row { display: flex; gap: 10px; }
+.dlg-row button { flex: 1; min-height: 48px; border-radius: 10px; font-size: 1rem; font-weight: 700; cursor: pointer; }
+.dlg-yes { border: 0; background: #0B7958; color: #FFFFFF; }
+.dlg-no { border: 1px solid #DCE8E0; background: #F4F8F5; color: #26352E; }

@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { S } from './sindhi';
+import { tr } from './lang';
 import { calcAccount, num, rs } from './accounts';
 import { fmtDate } from './dates';
 
@@ -74,7 +75,7 @@ function buildCanvas(c, payment, shopName, shopPhone) {
   ctx.font = `500 30px ${FONT}`;
   ctx.fillStyle = '#E6F5ED';
   ctx.fillText(
-    [c.phone && `📞 ${c.phone}`, `Suits: ${c.suitCount || 1}`].filter(Boolean).join('    '),
+    [c.phone && `📞 ${c.phone}`, `${S.suitCount}: ${c.suitCount || 1}`].filter(Boolean).join('    '),
     PAD,
     205,
     W - PAD * 2
@@ -82,7 +83,7 @@ function buildCanvas(c, payment, shopName, shopPhone) {
 
   // "رسيد / RECEIPT" pill (Sindhi title)
   ctx.font = `800 32px ${FONT}`;
-  const title = `${S.receipt}  •  RECEIPT`;
+  const title = S.receipt;
   ctx.direction = 'rtl';
   const tw = ctx.measureText(title).width + 56;
   rr(ctx, W - PAD - tw, 28, tw, 56, 28);
@@ -118,7 +119,7 @@ function buildCanvas(c, payment, shopName, shopPhone) {
     ctx.fillStyle = '#64746C';
     ctx.font = `600 30px ${FONT}`;
     ctx.fillText(
-      [fmtDate(payment.date), payment.method || 'Cash', payment.note].filter(Boolean).join('   •   '),
+      [fmtDate(payment.date), tr(payment.method || 'Cash'), payment.note && tr(payment.note)].filter(Boolean).join('   •   '),
       PAD + 34,
       y + 198,
       W - PAD * 2 - 68

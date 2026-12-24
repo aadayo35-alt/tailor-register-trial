@@ -90,7 +90,7 @@ function buildCanvas(c, shopName, shopPhone) {
 
   ctx.font = `500 30px ${FONT}`;
   ctx.fillStyle = '#E6F5ED';
-  const meta = [c.phone && `📞 ${c.phone}`, `Suits: ${c.suitCount || 1}`, c.deliveryDate && `📅 ${fmtDate(c.deliveryDate)}`]
+  const meta = [c.phone && `📞 ${c.phone}`, `${S.suitCount}: ${c.suitCount || 1}`, c.deliveryDate && `📅 ${fmtDate(c.deliveryDate)}`]
     .filter(Boolean)
     .join('    ');
   ctx.fillText(meta, PAD, 205, W - PAD * 2);
@@ -98,7 +98,7 @@ function buildCanvas(c, shopName, shopPhone) {
 
   // Status pill
   const ready = c.status === 'Ready';
-  const pillText = ready ? 'READY' : 'PENDING';
+  const pillText = ready ? S.readyLabel : S.pendingLabel;
   ctx.font = `800 30px ${FONT}`;
   const pw = ctx.measureText(pillText).width + 56;
   rr(ctx, W - PAD - pw, 100, pw, 56, 28);

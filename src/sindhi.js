@@ -45,7 +45,7 @@ export const S = {
   tagHint: 'ٽيگ هٽائڻ لاءِ دٻائي رکو (رڳو پنهنجا ٽيگ)',
   damanTypes: { Gol: 'گول', Chorus: 'چورس' },
   pockets: { Front: 'سامهون', Side: 'پاسي', 'Front + Side': 'سامهون ۽ پاسي', 'ٽي کيسا': 'ٽي کيسا', 'ٻه کيسا': 'ٻه کيسا', 'اندروني کيسو': 'اندروني کيسو', 'موبائل کيسو': 'موبائل کيسو', 'پين کيسو': 'پين کيسو' },
-  shalwarTypes: { Normal: 'نارمل', Wekri: 'ويڪري', Sherwani: 'شيراوني' },
+  shalwarTypes: { Normal: 'نارمل', Wekri: 'ويڪري', Sherwani: 'شيرواني' },
   silaiTypes: { Double: 'ڊبل', Single: 'سنگل' },
   slipTitle: 'ماپ جي پرچي',
   newCustomer: 'نئون گراهڪ',

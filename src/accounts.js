@@ -2,6 +2,7 @@
 // gross (totalAmount) - discount = netTotal ; pending = netTotal - received
 // Purane records (bina discount / bina method ke payments) bhi chalte hain.
 import { monthKey } from './dates';
+import { lang } from './lang';
 
 export const num = (v) => {
   const n = Number(String(v ?? '').replace(/[^0-9.]/g, ''));
@@ -72,6 +73,11 @@ export function buildPhoneUrl(phone, text) {
 // Baaki raqam ki naram yaad dehani.
 export function reminderText(c, shopName) {
   const a = calcAccount(c);
+  const ready = c.status === 'Ready';
+  if (lang === 'sd')
+    return `السلام عليڪم ${c.name}،\n${shopName} طرفان هڪ ننڍي ياد ڏياري: ${ready ? 'توهان جا سوٽ تيار آهن، ' : ''}حساب ۾ ${rs(a.pending)} باقي آهن.\nجڏهن سولو لڳي ادا ڪجو. مهرباني.`;
+  if (lang === 'en')
+    return `Hello ${c.name},\nA small reminder from ${shopName}: ${ready ? 'your suits are ready, ' : ''}${rs(a.pending)} is due.\nPlease pay when convenient. Thank you.`;
   return (
     `Assalam o Alaikum ${c.name},\n` +
     `${shopName} ki taraf se ek chhoti si yaad dehani: ` +
