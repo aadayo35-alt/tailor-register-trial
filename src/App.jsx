@@ -1702,9 +1702,10 @@ export default function App() {
             className="content"
           >
             <div className="card">
-              <h2 style={{ fontSize: '1.05rem', marginBottom: '6px' }}>{tr('📥 Backup se Restore')}</h2>
-              <p className="muted">{tr('Phone par automatic backup save hota hai. Purani backup file se data wapas lane ke liye file chunein.')}</p>
-              <button type="button" className="btn btn-outline" onClick={() => fileInputRef.current?.click()}>{tr('📥 Backup File se Restore')}</button>
+              <h2 style={{ fontSize: '1.05rem', marginBottom: '6px' }}>{tr('💾 Backup')}</h2>
+              <p className="muted">{tr('Phone par automatic backup save hota rahega. Google Drive ke liye yahan se copy bhejein.')}</p>
+              <button type="button" className="btn btn-primary" style={{ width: '100%' }} onClick={exportFile}>{tr('📤 Google Drive Backup Bhejein')}</button>
+              <button type="button" className="btn btn-outline" style={{ width: '100%', marginTop: '10px' }} onClick={() => fileInputRef.current?.click()}>{tr('📥 Backup File se Restore')}</button>
               <input ref={fileInputRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={importFile} />
               {fileMsg.msg && <div className={`notice ${fileMsg.error ? 'error' : 'ok'}`}>{fileMsg.msg}</div>}
             </div>
