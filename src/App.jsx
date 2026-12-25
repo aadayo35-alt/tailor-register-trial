@@ -9,7 +9,7 @@ import { buildDetails } from './details';
 import { orderISO } from './report';
 import { syncReminders } from './notifications';
 import { shareMeasurementImage } from './shareImage';
-import { exportBackupFile, readBackupFile } from './fileBackup';
+import { exportBackupFile, readBackupFile, saveAutomaticBackup } from './fileBackup';
 import { loadCustomers, syncCustomers } from './db';
 import {
   loadProfile,
@@ -134,6 +134,71 @@ function QuickTags({ notes, onChange }) {
 }
 
 const BACKUP_META_KEY = 'ustad_paral_fogi_backup_meta_v1';
+
+const MEASURE_PRESETS = {
+  adult: [
+    { label: '5′4″', values: { kameezLength: '38', sleeves: '22.5', collar: '15', shalwarLength: '38', chest: '36', wekar: '22', patti: '12', mundo: '17', cuff: '8.5', pancha: '7.5' } },
+    { label: '5′7″', values: { kameezLength: '40', sleeves: '23.5', collar: '15.5', shalwarLength: '39.5', chest: '38', wekar: '23', patti: '13', mundo: '17.5', cuff: '9', pancha: '8' } },
+    { label: '5′10″', values: { kameezLength: '42', sleeves: '24.5', collar: '16', shalwarLength: '41', chest: '40', wekar: '24', patti: '14', mundo: '18', cuff: '9.5', pancha: '8.5' } },
+    { label: '6′1″', values: { kameezLength: '44', sleeves: '25', collar: '16.5', shalwarLength: '43', chest: '42', wekar: '25', patti: '15', mundo: '19', cuff: '10', pancha: '9' } },
+  ],
+  child: [
+    { label: '4–5', values: { kameezLength: '24', sleeves: '15', collar: '11', shalwarLength: '24', chest: '22', wekar: '14', patti: '8', mundo: '11', cuff: '6', pancha: '5' } },
+    { label: '7–8', values: { kameezLength: '28', sleeves: '18', collar: '12', shalwarLength: '29', chest: '26', wekar: '16', patti: '9', mundo: '12.5', cuff: '6.5', pancha: '5.5' } },
+    { label: '10–11', values: { kameezLength: '32', sleeves: '20', collar: '13', shalwarLength: '33', chest: '29', wekar: '18', patti: '10', mundo: '13.5', cuff: '7', pancha: '6' } },
+    { label: '13–14', values: { kameezLength: '36', sleeves: '22', collar: '14', shalwarLength: '37', chest: '32', wekar: '20', patti: '11', mundo: '14.5', cuff: '8', pancha: '7' } },
+  ],
+};
+
+function MeasureGuide({ screen, onScreen, onPick, onSkip }) {
+  return (
+    <div className="guide">
+      {screen !== 'audience' && (
+        <button type="button" className="guide-back" onClick={() => onScreen('audience')}>
+          {lang === 'sd' ? '→' : '←'} {S.back}
+        </button>
+      )}
+      <h4 className="guide-title">
+        {screen === 'audience' ? tr('Choose measurement type') : screen === 'adult' ? tr('Adult height') : tr('Child age')}
+      </h4>
+      <p className="guide-intro">
+        {screen === 'audience' ? tr('Select adult or child to see suitable sizes.') : tr('Choose one option to fill empty measurements.')}
+      </p>
+
+      {screen === 'audience' ? (
+        <div className="guide-audience">
+          <button type="button" className="guide-audience-btn" onClick={() => onScreen('adult')}>
+            <span className="guide-icon" aria-hidden="true">👔</span>
+            <strong>{tr('Adult')}</strong>
+            <small>{tr('For grown-ups')}</small>
+          </button>
+          <button type="button" className="guide-audience-btn" onClick={() => onScreen('child')}>
+            <span className="guide-icon" aria-hidden="true">🧒</span>
+            <strong>{tr('Child')}</strong>
+            <small>{tr('For children')}</small>
+          </button>
+        </div>
+      ) : (
+        <div className="guide-options">
+          {MEASURE_PRESETS[screen].map((p) => (
+            <button type="button" key={p.label} className="guide-option-btn" onClick={() => onPick(p.values)}>
+              <bdi dir="ltr">{p.label}</bdi>
+              {screen === 'child' && <small>{tr('years')}</small>}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="guide-warning">
+        <strong>{tr('Andaza, feete se check karein')}</strong>
+        <span>{tr('Sirf khaali fields andaze se bharti hain. Silai se pehle har naap check karein.')}</span>
+      </div>
+      <button type="button" className="guide-skip" onClick={onSkip}>
+        {tr('Khud naap likhein')}
+      </button>
+    </div>
+  );
+}
 
 const emptyForm = {
   id: '',
@@ -312,6 +377,8 @@ export default function App() {
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('All');
   const [formData, setFormData] = useState(emptyForm);
+  const [guide, setGuide] = useState(null);
+  const [newHisaab, setNewHisaab] = useState({});
   const [selectedId, setSelectedId] = useState(null);
 
   // sheet: null | 'status:<id>' | 'pay:<id>'
@@ -483,9 +550,11 @@ export default function App() {
   useEffect(() => {
     // Load hone se pehle kuch save nahi karte, warna khali list data mita degi.
     if (!loaded) return;
-    syncCustomers(customers).catch((err) => console.warn('Save fail', err));
+    syncCustomers(customers)
+      .then(() => saveAutomaticBackup(customers, { profile }))
+      .catch((err) => console.warn('Save / auto backup fail', err));
     syncReminders(customers);
-  }, [customers, loaded]);
+  }, [customers, loaded, profile]);
 
   useEffect(() => setStep(1), [tab]);
 
@@ -500,6 +569,7 @@ export default function App() {
       return;
     }
     setFormData(emptyForm);
+    setGuide('audience');
     setTab('form');
   };
 
@@ -507,57 +577,38 @@ export default function App() {
     e.preventDefault();
     const sizes = ['kameezLength', 'sleeves', 'patti', 'chest', 'wekar', 'collar', 'shalwarLength', 'pancha'];
     if (sizes.some((k) => parseFloat(formData[k]) > 80) && !(await askConfirm(tr('Ye naap bohat bara lag raha hai. Phir bhi save karein?')))) return;
-    if (!formData.name.trim()) {
-      showAlert(tr('Customer ka naam likhna zaroori hai.'));
-      return;
-    }
+    if (!formData.name.trim()) return showAlert(tr('Customer ka naam likhna zaroori hai.'));
     const isEdit = Boolean(formData.id);
-    if ((isEdit && editsLocked) || (!isEdit && addLocked)) {
-      setLockOpen(true);
-      return;
-    }
-    const total = Math.round(num(formData.totalAmount));
-    const disc = Math.round(num(formData.discount));
-    const adv = Math.round(num(formData.advance));
-    if (disc > 0 && total <= 0) {
-      showAlert(tr('Pehle total raqam likhein, phir discount.'));
-      return;
-    }
-    if (disc > total) {
-      showAlert(tr('Discount total raqam se zyada nahi ho sakta.'));
-      return;
-    }
-    const net = total - disc;
-    if (total > 0 && adv > net) {
-      showAlert(tr('Advance (discount ke baad wali raqam) se zyada nahi ho sakta.'));
-      return;
-    }
-    // eslint-disable-next-line no-unused-vars
-    const { advance, advanceMethod, ...rest } = formData;
-    const base = { ...rest, formVersion: 2, totalAmount: total > 0 ? String(total) : '', discount: disc > 0 ? String(disc) : '' };
+    if ((isEdit && editsLocked) || (!isEdit && addLocked)) { setLockOpen(true); return; }
     const now = Date.now();
     if (isEdit) {
-      setCustomers((prev) =>
-        prev.map((c) =>
-          c.id === formData.id ? { ...base, payments: c.payments || [], updatedAt: now } : c
-        )
-      );
+      setCustomers((prev) => prev.map((c) => c.id === formData.id
+        ? { ...formData, totalAmount: c.totalAmount || '', discount: c.discount || '', payments: c.payments || [], updatedAt: now }
+        : c));
     } else {
-      const newCustomer = {
-        ...base,
-        id: now.toString(),
-        orderDate: todayISO(),
-        createdAt: new Date().toLocaleDateString('en-PK'),
-        updatedAt: now,
-        payments:
-          adv > 0
-            ? [{ id: now.toString(), date: todayISO(), amount: adv, method: advanceMethod || 'Cash', note: 'Advance' }]
-            : [],
-      };
-      setCustomers((prev) => [newCustomer, ...prev]);
+      const { totalAmount, discount, advance, advanceMethod, ...fields } = formData;
+      setCustomers((prev) => [{
+        ...fields, totalAmount: '', discount: '', id: String(now), orderDate: todayISO(),
+        createdAt: new Date().toLocaleDateString('en-PK'), updatedAt: now, payments: [],
+      }, ...prev]);
     }
-    setFormData(emptyForm);
-    setTab('customers');
+    setFormData(emptyForm); setGuide(null); setTab('customers');
+  };
+
+  const showGuide = (screen) => {
+    setGuide(screen);
+    window.scrollTo(0, 0);
+  };
+
+  const applyPreset = (values) => {
+    setFormData((prev) => {
+      const next = { ...prev };
+      Object.entries(values).forEach(([key, val]) => {
+        if (!String(next[key] ?? '').trim()) next[key] = val;
+      });
+      return next;
+    });
+    showGuide(null);
   };
 
   const handleEdit = (customer) => {
@@ -565,6 +616,7 @@ export default function App() {
       setLockOpen(true);
       return;
     }
+    setGuide(null);
     setFormData({
       ...emptyForm,
       ...customer,
@@ -575,25 +627,11 @@ export default function App() {
     setTab('form');
   };
 
-  const [deleted, setDeleted] = useState(null);
-  useEffect(() => {
-    if (!deleted) return undefined;
-    const timer = setTimeout(() => setDeleted(null), 10000);
-    return () => clearTimeout(timer);
-  }, [deleted]);
-
   const handleDelete = async (id) => {
-    if (editsLocked) {
-      setLockOpen(true);
-      return;
-    }
-    if ((await askConfirm(tr('Kya aap waqai is customer ka record delete karna chahte hain?')))) {
-      setDeleted(customers.find((c) => c.id === id) || null);
+    if (editsLocked) { setLockOpen(true); return; }
+    if (await askConfirm(tr('Kya aap waqai is customer ka record delete karna chahte hain?'))) {
       setCustomers((prev) => prev.filter((c) => c.id !== id));
-      if (selectedId === id) {
-        setSelectedId(null);
-        setTab('customers');
-      }
+      if (selectedId === id) { setSelectedId(null); setTab('customers'); }
     }
   };
 
@@ -769,7 +807,7 @@ export default function App() {
         ));
       if (saved) {
         updateMeta({ lastFileBackupAt: Date.now() });
-        setFileMsg({ msg: tr('✅ Backup mukammal. Home par backup ki tareekh update ho gayi.'), error: false });
+        setFileMsg({ msg: tr('Backup file tayyar ho gayi.'), error: false });
       } else {
         setFileMsg({ msg: tr('Backup save nahi hua. Dobara try karein.'), error: true });
       }
@@ -1124,78 +1162,7 @@ export default function App() {
               </div>
             )}
 
-            {(customers.length > 0 || backupState !== 'none') && (
-              <div className={`bk-card ${backupState === 'none' ? 'red' : backupState === 'old' ? 'orange' : 'green'}`}>
-                {backupState === 'ok' ? (
-                  <div className="bk-title">✅ {tr('Last backup')}: {lastBackupLabel}</div>
-                ) : (
-                  <>
-                    <div className="bk-title">
-                      ⚠️{' '}
-                      {backupState === 'none'
-                        ? tr('Abhi tak backup nahi liya')
-                        : tr('{n} din se backup nahi liya', { n: backupAgeDays })}
-                    </div>
-                    <button type="button" className="btn btn-outline" style={{ width: '100%' }} onClick={() => setTab('backup')}>
-                      {tr('Abhi Backup Lein')}
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
 
-            {(withTotal.length > 0 || totals.received > 0) && (
-              <div className={`bal-card ${totalBaaki > 0 ? 'due' : 'clear'}`}>
-                <div className="bal-title">{tr('💰 Hisaab / Wasooli')}</div>
-                <div className="hisaab-cards" style={{ marginTop: '8px' }}>
-                  <div className="hisaab-card recv">
-                    <b>{rs(receivedToday)}</b>
-                    <span>{tr('Aaj wasool')}</span>
-                  </div>
-                  <div className="hisaab-card recv">
-                    <b>{rs(receivedThisMonth)}</b>
-                    <span>{tr('Is mahine wasool')}</span>
-                  </div>
-                  <div className="hisaab-card pend">
-                    <b>{rs(totalBaaki)}</b>
-                    <span>{tr('Kul baaki')}</span>
-                  </div>
-                </div>
-
-                {readyUnpaid.length > 0 && (
-                  <>
-                    <div className="hisaab-sub-title">{tr('✅ Ready hai, wasooli baaki')} ({readyUnpaid.length})</div>
-                    {readyUnpaid.slice(0, 5).map((c) => (
-                      <div key={c.id} className="bal-row" onClick={() => openCustomerFromHome(c.id)}>
-                        <span>{c.name}</span>
-                        <strong>{rs(balanceOf(c))}</strong>
-                      </div>
-                    ))}
-                  </>
-                )}
-
-                {topBaaki.length > 0 && (
-                  <>
-                    <div className="hisaab-sub-title">{tr('Sab se zyada baaki')}</div>
-                    {topBaaki.map((c) => (
-                      <div key={c.id} className="bal-row" onClick={() => openCustomerFromHome(c.id)}>
-                        <span>{c.name}</span>
-                        <strong>{rs(balanceOf(c))}</strong>
-                      </div>
-                    ))}
-                  </>
-                )}
-
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  style={{ width: '100%', marginTop: '8px' }}
-                  onClick={() => setTab('hisaab')}
-                >
-                  {tr('📒 Poora Hisaab dekhein')}
-                </button>
-              </div>
-            )}
 
             {urgent.length > 0 && (
               <div className="urgent-box">
@@ -1310,56 +1277,32 @@ export default function App() {
                       <div>
                         <div className="customer-name">{c.name}</div>
                         <div className="customer-meta">
-                          {c.phone ? `📞 ${c.phone}` : tr('No phone')} • {tr('Suits')}: {c.suitCount || 1}
-                          {c.deliveryDate ? ` • 📅 ${c.deliveryDate}` : ''}
+                          {c.phone || tr('No phone')}
                         </div>
                       </div>
                       {renderBadge(c)}
                     </div>
 
-                    {renderMoney(c)}
-
-                    <div className="measure-preview sd" lang="sd" dir="rtl">
-                      <div><strong>{S.kameez} {S.length}:</strong> {c.kameezLength || '-'}</div>
-                      <div><strong>{S.chest}:</strong> {c.chest || '-'}</div>
-                      <div><strong>{S.wekar}:</strong> {c.wekar || '-'}</div>
-                      <div><strong>{S.sleeves}:</strong> {c.sleeves || '-'}</div>
-                      <div><strong>{S.shalwar} {S.length}:</strong> {c.shalwarLength || '-'}</div>
-                      <div><strong>{S.pancha}:</strong> {c.pancha || '-'}</div>
+                    <div className="card-naap sd" lang="sd" dir="rtl">
+                      {[
+                        [`${S.kameez} ${S.length}`, c.kameezLength],
+                        [S.chest, c.chest],
+                        [S.wekar, c.wekar],
+                        [S.sleeves, c.sleeves],
+                        [`${S.shalwar} ${S.length}`, c.shalwarLength],
+                        [S.pancha, c.pancha],
+                      ].map(([label, value]) => (
+                        <div key={label}><strong>{label}:</strong> {value || '-'}</div>
+                      ))}
                     </div>
 
-                    <div className="btn-row">
-                      <button
-                        type="button"
-                        className="btn btn-outline"
-                        onClick={() => {
-                          setSelectedId(c.id);
-                          setTab('details');
-                        }}
-                      >
-                        {tr('Full Naap')}
-                      </button>
-                      <button type="button" className="btn btn-outline" onClick={() => handleEdit(c)}>
-                        {tr('Edit')}
-                      </button>
-                      <button type="button" className="btn btn-whatsapp" onClick={() => shareOnWhatsApp(c)}>
-                        {tr('WhatsApp')}
-                      </button>
+                    <div className="customer-list-actions">
+                      <button type="button" className="btn btn-outline" onClick={() => { setSelectedId(c.id); setTab('details'); }}>{tr('Full Naap')}</button>
+                      <button type="button" className="btn btn-whatsapp small-whatsapp" onClick={() => shareOnWhatsApp(c)} aria-label="WhatsApp">WhatsApp</button>
                     </div>
-                    <div className="btn-row">
-                      <button type="button" className="btn btn-outline" onClick={() => openPay(c.id)}>
-                        {tr('💰 Payment')}
-                      </button>
-                      {(c.payments || []).length > 0 && (
-                        <button type="button" className="btn btn-outline" onClick={() => sendReceipt(c, latestPayment(c))}>
-                          {tr('🧾 Rasid')}
-                        </button>
-                      )}
-                      {balanceOf(c) > 0 && (
-                        <button type="button" className="btn btn-whatsapp" onClick={() => sendReminder(c)}>
-                          {tr('🔔 Yaad dehani')}
-                        </button>
-                      )}
+                    <div className="card-manage">
+                      <button type="button" className="btn btn-outline" onClick={() => handleEdit(c)}>✏️ {tr('Edit')}</button>
+                      <button type="button" className="btn btn-danger" onClick={() => handleDelete(c.id)}>🗑️ {tr('Delete')}</button>
                     </div>
                   </motion.div>
                 ))}
@@ -1415,12 +1358,12 @@ export default function App() {
                 <>
                   <h2 className="slip-head sd" dir="rtl">{formData.id ? S.editCustomer : S.newCustomer}</h2>
                   <div className="steps">
-                    {[S.name, S.slipTitle, S.account].map((label, i) => (
+                    {[S.name, S.slipTitle].map((label, i) => (
                       <button type="button" key={i} className={step === i + 1 ? 'on' : ''}
                         onClick={() => (i === 0 || String(formData.name).trim()) && setStep(i + 1)}>{i + 1}. {label}</button>
                     ))}
                   </div>
-                  <div className="slip-box" hidden={step === 3}>
+                  <div className="slip-box">
                     <h3 className="slip-title sd" lang="sd">{step === 1 ? tr('Customer') : S.slipTitle}</h3>
                     <div hidden={step !== 1}>
                     {input('name', S.name, { required: true })}
@@ -1429,24 +1372,36 @@ export default function App() {
                       const phone = String(formData.phone || '').replace(/\D/g, '');
                       const old = !formData.id && phone.length >= 10 && customers.find((c) => String(c.phone || '').replace(/\D/g, '') === phone);
                       return old ? (
-                        <button type="button" className="btn btn-outline" onClick={() => setFormData((p) => {
+                        <button type="button" className="btn btn-outline" onClick={() => { setGuide(null); setFormData((p) => {
                           const next = { ...p };
                           ['kameezLength', 'sleeves', 'patti', 'chest', 'wekar', 'collar', 'buttonType', 'collarType', 'plate', 'mundo', 'mori', 'cuff', 'design', 'kanto', 'damanType', 'shalwarLength', 'pancha', 'shalwarType', 'silai'].forEach((k) => (next[k] = old[k] || ''));
                           next.pocketType = old.formVersion >= 2 ? old.pocketType || '' : '';
                           return next;
-                        })}>{tr('📋 Purana naap lagayein')}: {old.name}</button>
+                        }); }}>{tr('📋 Purana naap lagayein')}: {old.name}</button>
                       ) : null;
                     })()}
                     <label className="slip-row">
                       <b className="sd">{S.date}</b>
                       <input type="text" readOnly value={fmtDate(formData.id ? formData.orderDate || orderISO(formData) : todayISO())} />
                     </label>
-                    {input('deliveryDate', S.deliveryDate, { type: 'date' })}
-                    {input('suitCount', S.suitCount, { type: 'number', min: '1' })}
-                    {select('silai', S.silai, S.silaiTypes)}
-                    {select('status', S.status, { Pending: S.pendingLabel, Ready: S.readyLabel }, false)}
+                    {!formData.id && <>
+                      {input('deliveryDate', S.deliveryDate, { type: 'date' })}
+                      {input('suitCount', S.suitCount, { type: 'number', min: '1' })}
+                      {select('silai', S.silai, S.silaiTypes)}
+                      {select('status', S.status, { Pending: S.pendingLabel, Ready: S.readyLabel }, false)}
+                    </>}
                     </div>
                     <div hidden={step !== 2}>
+                    {guide ? (
+                      <MeasureGuide screen={guide} onScreen={showGuide} onPick={applyPreset} onSkip={() => showGuide(null)} />
+                    ) : (
+                    <>
+                    <div className="guide-bar">
+                      <span>{tr('Andaza, feete se check karein')}</span>
+                      <button type="button" className="guide-change" onClick={() => showGuide('audience')}>
+                        {tr('Change Measurement Guide')}
+                      </button>
+                    </div>
                     {['kameezLength', 'sleeves', 'patti'].map(measure)}
                     {select('buttonType', S.buttonType, S.buttonTypes)}
                     {['chest', 'wekar', 'collar'].map(measure)}
@@ -1457,13 +1412,15 @@ export default function App() {
                     {select('pocketType', S.pocket, S.pockets)}
                     {['shalwarLength', 'pancha'].map(measure)}
                     {select('shalwarType', S.shalwarType, S.shalwarTypes)}
+                    </>
+                    )}
                     </div>
                   </div>
                 </>
               );
             })()}
 
-            <div hidden={step !== 2}>
+            {!formData.id && <div hidden={step !== 2 || Boolean(guide)}>
             <div className="form-group">
               <label className="sd" lang="sd" dir="rtl">{S.notes}</label>
               <textarea
@@ -1478,77 +1435,18 @@ export default function App() {
               />
             </div>
             <QuickTags notes={formData.notes} onChange={(notes) => setFormData((prev) => ({ ...prev, notes }))} />
+            </div>}
 
-            </div>
-            <div hidden={step !== 3}>
-            <div className="card">
-              <div className="section-title sd" dir="rtl">{S.account}</div>
-              <div className="form-grid">
-                <div className="form-group">
-                  <label className="sd">{S.gross}</label>
-                  <input type="tel" inputMode="numeric" name="totalAmount" placeholder={tr('Maslan: 4500')} value={formData.totalAmount} onChange={handleChange} />
-                </div>
-                <div className="form-group">
-                  <label className="sd">{S.discount}</label>
-                  <input type="tel" inputMode="numeric" name="discount" placeholder={tr('Maslan: 200')} value={formData.discount} onChange={handleChange} />
-                </div>
-              </div>
-              {num(formData.totalAmount) > 0 && (
-                <div className="muted" style={{ marginTop: '-4px' }}>
-                  {S.netTotal}: <strong>{rs(Math.max(0, num(formData.totalAmount) - num(formData.discount)))}</strong>
-                </div>
-              )}
-              {formData.id ? (
-                <div className="form-group">
-                  <label className="sd">{S.account}</label>
-                  <div className="muted">{S.payHint}</div>
-                </div>
-              ) : (
-                <div className="form-grid">
-                  <div className="form-group">
-                    <label className="sd">{S.advance}</label>
-                    <input type="tel" inputMode="numeric" name="advance" placeholder={tr('Maslan: 1000')} value={formData.advance} onChange={handleChange} />
-                  </div>
-                  <div className="form-group">
-                    <label className="sd">{S.method}</label>
-                    <select name="advanceMethod" value={formData.advanceMethod} onChange={handleChange}>
-                      {PAY_METHODS.map((m) => (
-                        <option key={m} value={m}>{tr(m)}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              )}
-
-              <div className="money-line sd" dir="rtl">
-                <span>{S.pending}</span>
-                <strong>
-                  {rs(formData.id
-                    ? calcAccount({ ...formData, payments: formData.payments || [] }).pending
-                    : Math.max(0, num(formData.totalAmount) - num(formData.discount) - num(formData.advance)))}
-                </strong>
-              </div>
-            </div>
-
-              {!formData.id && (
-                <div className="choices">
-                  {[500, 1000].map((v) => (
-                    <button type="button" className="method-chip" key={v} onClick={() => setFormData((p) => ({ ...p, advance: String(v) }))}>Rs {v}</button>
-                  ))}
-                  <button type="button" className="method-chip" onClick={() => setFormData((p) => ({ ...p, advance: String(Math.max(0, num(p.totalAmount) - num(p.discount))) }))}>{S.full}</button>
-                </div>
-              )}
-            </div>
-            <div className="step-bar">
+            <div className="step-bar" hidden={step === 2 && Boolean(guide)}>
               {step > 1 && <button type="button" key="back" className="btn btn-outline" onClick={() => setStep(step - 1)}>{S.back}</button>}
-              {step < 3 && (
+              {step < 2 && (
                 <button type="button" key="next" className="btn btn-primary" onClick={() => {
                   if (!String(formData.name).trim()) return showAlert(S.name + ' ؟');
                   setStep(step + 1);
                   window.scrollTo(0, 0);
                 }}>{S.next}</button>
               )}
-              {(step === 3 || formData.id) && <button type="submit" key="save" className="btn btn-primary">{S.save}</button>}
+              {step === 2 && <button type="submit" key="save" className="btn btn-primary">{S.save}</button>}
             </div>
           </motion.form>
         )}
@@ -1567,47 +1465,11 @@ export default function App() {
                 <div>
                   <div className="customer-name">{selectedCustomer.name}</div>
                   <div className="customer-meta">
-                    {selectedCustomer.phone || 'No Phone'} • {tr('Suits')}: {selectedCustomer.suitCount || 1}
-                    {selectedCustomer.deliveryDate ? ` • ${S.deliveryDate}: ${fmtDate(selectedCustomer.deliveryDate)}` : ''}
+                    {selectedCustomer.phone || 'No Phone'}
                   </div>
                 </div>
                 {renderBadge(selectedCustomer)}
               </div>
-
-              <div className="section-title">{tr('Payment / Hisaab')}</div>
-              {(() => {
-                const a = calcAccount(selectedCustomer);
-                const has = a.gross > 0;
-                return (
-                  <div className="pay-sum two">
-                    <div>{tr('Total')}<strong>{has ? rs(a.gross) : '-'}</strong></div>
-                    <div>{tr('Chhoot')}<strong>{has ? rs(a.discount) : '-'}</strong></div>
-                    <div>{tr('Mila')}<strong>{rs(a.received)}</strong></div>
-                    <div className={a.pending > 0 ? 'due' : ''}>{tr('Baaki')}<strong>{has ? rs(a.pending) : '-'}</strong></div>
-                  </div>
-                );
-              })()}
-              <div className="btn-row">
-                <button type="button" className="btn btn-primary" onClick={() => openPay(selectedCustomer.id)}>
-                  {tr('💰 Payment add karein')}
-                </button>
-                {balanceOf(selectedCustomer) > 0 && (
-                  <button type="button" className="btn btn-whatsapp" onClick={() => sendReminder(selectedCustomer)}>
-                    {tr('🔔 Yaad dehani')}
-                  </button>
-                )}
-              </div>
-              {(selectedCustomer.payments || []).map((p) => (
-                <div className="pay-block" key={p.id}>
-                  <div><strong>{rs(num(p.amount))}</strong> • {[fmtDate(p.date), p.method && tr(p.method), p.note && tr(p.note)].filter(Boolean).join(' • ')}</div>
-                  <div className="btn-row">
-                    <button type="button" className="btn btn-outline" onClick={() => sendReceipt(selectedCustomer, p)}>{tr('🧾 Rasid')}</button>
-                    <button type="button" className="btn btn-outline" onClick={() => openEditPay(selectedCustomer.id, p)}>✏️ {tr('Edit payment')}</button>
-                    <button type="button" className="btn btn-danger" onClick={() => deletePayment(selectedCustomer.id, p.id)}>🗑 {tr('Delete payment')}</button>
-                  </div>
-                </div>
-              ))}
-
               <div className="section-title sd" lang="sd" dir="rtl">{S.slipTitle}</div>
               <div className="customer-meta sd" dir="rtl">
                 {S.date}: {fmtDate(selectedCustomer.orderDate || orderISO(selectedCustomer)) || '-'}
@@ -1624,19 +1486,7 @@ export default function App() {
                 </div>
               )}
 
-              <div className="btn-row" style={{ marginTop: '16px' }}>
-                <button type="button" className="btn btn-whatsapp" onClick={() => shareOnWhatsApp(selectedCustomer)}>
-                  📤 {tr('Send sizes')}
-                </button>
-                <button type="button" className="btn btn-outline" onClick={() => handleEdit(selectedCustomer)}>
-                  ✏️ {tr('Change sizes')}
-                </button>
-              </div>
-              <div className="btn-row" style={{ marginTop: '28px' }}>
-                <button type="button" className="btn btn-danger" onClick={() => handleDelete(selectedCustomer.id)}>
-                  🗑 {tr('Delete customer')}
-                </button>
-              </div>
+
             </div>
           </motion.div>
         )}
@@ -1668,6 +1518,32 @@ export default function App() {
               {tr('Total Discount')}: {rs(totals.discount)} • {tr('Is mahine wasool')}: {rs(receivedThisMonth)}
             </div>
 
+            {customers.filter((c) => !hasTotal(c)).length > 0 && (
+              <div className="card">
+                <div className="section-title" style={{ marginTop: 0 }}>{tr('Naye customer ka total aur advance')}</div>
+                {customers.filter((c) => !hasTotal(c)).map((c) => (
+                  <div className="new-hisaab-row" key={c.id}>
+                    <strong>{c.name}</strong>
+                    <div className="form-grid">
+                      <input aria-label={tr('Total amount')} type="number" min="0" placeholder={tr('Total Rs')} value={newHisaab[c.id]?.total || ''} onChange={(e) => setNewHisaab((p) => ({ ...p, [c.id]: { ...p[c.id], total: e.target.value } }))} />
+                      <input aria-label={tr('Advance')} type="number" min="0" placeholder={tr('Advance Rs')} value={newHisaab[c.id]?.advance || ''} onChange={(e) => setNewHisaab((p) => ({ ...p, [c.id]: { ...p[c.id], advance: e.target.value } }))} />
+                    </div>
+                    <button type="button" className="btn btn-primary" onClick={() => {
+                      const total = Math.round(num(newHisaab[c.id]?.total)); const advance = Math.round(num(newHisaab[c.id]?.advance));
+                      const alreadyReceived = calcAccount(c).received;
+                      if (total <= 0 || advance + alreadyReceived > total) return showAlert(tr('Total sahi likhein; pehle se mila paisa aur advance total se zyada nahi ho sakta.'));
+                      const now = Date.now();
+                      setCustomers((prev) => prev.map((item) => item.id === c.id ? {
+                        ...item, totalAmount: String(total), discount: '',
+                        payments: advance > 0 ? [...(item.payments || []), { id: String(now), date: todayISO(), amount: advance, method: 'Cash', note: 'Advance' }] : (item.payments || []),
+                        updatedAt: now,
+                      } : item));
+                      setNewHisaab((prev) => ({ ...prev, [c.id]: { total: '', advance: '' } }));
+                    }}>{tr('Hisaab Save Karein')}</button>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="card">
               <div className="section-title" style={{ marginTop: 0 }}>
                 {tr('Total Pending')} ({baakiSorted.length})
@@ -1826,30 +1702,11 @@ export default function App() {
             className="content"
           >
             <div className="card">
-              <h2 style={{ fontSize: '1.05rem', marginBottom: '6px' }}>{tr('💾 Data Ka Backup')}</h2>
-              <p style={{ fontSize: '0.84rem', color: '#64746C', marginBottom: '12px' }}>
-                <strong>{tr('Backup:')}</strong> {tr('neeche wala button dabayein, phir Google Drive chunein aur Save karein.')}<br />
-                <strong>{tr('Naye phone par:')}</strong> {tr('app install karein, "Backup File se Restore" dabayein aur Drive se wo file chunein. Saara data wapas aa jayega.')}
-              </p>
-              <button type="button" className="btn btn-primary" onClick={exportFile}>
-                {tr('📤 Backup File Banayein (Drive me Save)')}
-              </button>
-              <div className="btn-row">
-                <button type="button" className="btn btn-outline" onClick={() => fileInputRef.current?.click()}>
-                  {tr('📥 Backup File se Restore')}
-                </button>
-              </div>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".json,application/json"
-                style={{ display: 'none' }}
-                onChange={importFile}
-              />
+              <h2 style={{ fontSize: '1.05rem', marginBottom: '6px' }}>{tr('📥 Backup se Restore')}</h2>
+              <p className="muted">{tr('Phone par automatic backup save hota hai. Purani backup file se data wapas lane ke liye file chunein.')}</p>
+              <button type="button" className="btn btn-outline" onClick={() => fileInputRef.current?.click()}>{tr('📥 Backup File se Restore')}</button>
+              <input ref={fileInputRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={importFile} />
               {fileMsg.msg && <div className={`notice ${fileMsg.error ? 'error' : 'ok'}`}>{fileMsg.msg}</div>}
-              <p style={{ fontSize: '0.78rem', color: '#64746C', marginTop: '8px' }}>
-                {tr('Tip: har hafte ya bare order ke baad backup zaroor lein.')}
-              </p>
             </div>
           </motion.div>
         )}
@@ -1864,10 +1721,21 @@ export default function App() {
             className="content"
           >
             <div className="card">
-            <div className="lang-row">
-              {Object.entries(LANGS).map(([k, v]) => (
-                <button type="button" key={k} className={`method-chip ${lang === k ? 'on' : ''}`} onClick={() => setLang(k)}>{v}</button>
-              ))}
+            <div className="settings-language">
+              <label>{tr('Language')}</label>
+              <div className="lang-row">
+                {Object.entries(LANGS).map(([k, v]) => (
+                  <button type="button" key={k} className={`method-chip ${lang === k ? 'on' : ''}`} onClick={() => setLang(k)}>{v}</button>
+                ))}
+              </div>
+            </div>
+            <div className="settings-backup">
+              <h2>{tr('💾 Backup')}</h2>
+              <p>{tr('Phone par automatic backup save hota rahega. Google Drive ke liye yahan se copy bhejein.')}</p>
+              <button type="button" className="btn btn-primary" onClick={exportFile}>{tr('📤 Google Drive Backup Bhejein')}</button>
+              <button type="button" className="btn btn-outline" onClick={() => fileInputRef.current?.click()}>{tr('📥 Backup File se Restore')}</button>
+              <input ref={fileInputRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={importFile} />
+              {fileMsg.msg && <div className={`notice ${fileMsg.error ? 'error' : 'ok'}`}>{fileMsg.msg}</div>}
             </div>
               <h2 style={{ fontSize: '1.05rem', marginBottom: '10px' }}>{tr('🏪 Dukaan Ka Profile')}</h2>
               <ProfileForm
@@ -1923,15 +1791,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {deleted && (
-        <div className="undo-bar">
-          <span>{tr('Customer delete ho gaya')}: {deleted.name}</span>
-          <button type="button" className="btn btn-primary" onClick={() => {
-            setCustomers((prev) => [deleted, ...prev].sort((a, b) => Number(b.id) - Number(a.id)));
-            setDeleted(null);
-          }}>{tr('Wapas laayein')}</button>
-        </div>
-      )}
+
       {tab !== 'form' && (
         <nav className="bottom-nav">
           <button

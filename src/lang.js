@@ -332,10 +332,46 @@ const D = {
  "🔑 Unlock code daalein": [
   "🔑 Enter unlock code",
   "🔑 تالو کولڻ جو ڪوڊ وجهو"
- ]
+ ],
+
+  'Choose measurement type': ['Choose measurement type', 'ماپ جو قسم چونڊيو'],
+  'Select adult or child to see suitable sizes.': ['Select adult or child to see suitable sizes.', 'مناسب ماپ ڏسڻ لاءِ وڏو يا ٻار چونڊيو.'],
+  'Adult': ['Adult', 'وڏو'],
+  'Child': ['Child', 'ٻار'],
+  'For grown-ups': ['For grown-ups', 'وڏن لاءِ'],
+  'For children': ['For children', 'ٻارن لاءِ'],
+  'Choose one option to fill empty measurements.': ['Choose one option to fill empty measurements.', 'خالي ماپون ڀرڻ لاءِ هڪ اختيار چونڊيو.'],
+  'Select': ['Select', 'چونڊيو'],
+  'Adult height / Child age preset': ['Adult height / Child age preset', 'بالغ جو قد / ٻار جي عمر'],
+  'Select height / age': ['Select height / age', 'قد / عمر چونڊيو'],
+  'Adult height': ['Adult height', 'بالغ جو قد'],
+  'Child age': ['Child age', 'ٻار جي عمر'],
+  'Andaza, feete se check karein. Sirf khaali fields bharti hain; chest, wekar, patti aur pancha khud naap kar likhein.': ['Estimate only; check with a measuring tape. Only empty fields are filled; measure chest, width, placket and pancha yourself.', 'هي رڳو اندازو آهي؛ فٽي سان ماپ چيڪ ڪريو. رڳو خالي خانا ڀرندا؛ ڇاتي، ويڪر، پٽو ۽ پاچو پاڻ ماپيو.'],
+  'Language': ['Language', 'ٻولي'],
+  '💾 Backup': ['💾 Backup', '💾 بيڪ اپ'],
+  'Phone par automatic backup save hota rahega. Google Drive ke liye yahan se copy bhejein.': ['An automatic backup is saved on this phone. Send a copy to Google Drive here.', 'فون ۾ پاڻمرادو بيڪ اپ محفوظ ٿيندو رهندو. گوگل ڊرائيو لاءِ هتان ڪاپي موڪليو.'],
+  '📤 Google Drive Backup Bhejein': ['📤 Send backup to Google Drive', '📤 گوگل ڊرائيو تي بيڪ اپ موڪليو'],
+  '📥 Backup File se Restore': ['📥 Restore from backup file', '📥 بيڪ اپ فائل مان بحال ڪريو'],
+  '📥 Backup se Restore': ['📥 Restore backup', '📥 بيڪ اپ بحال ڪريو'],
+  'Phone par automatic backup save hota hai. Purani backup file se data wapas lane ke liye file chunein.': ['An automatic backup is saved on this phone. Choose an older backup file to restore data.', 'فون ۾ پاڻمرادو بيڪ اپ محفوظ آهي. پراڻي بيڪ اپ فائل مان ڊيٽا واپس آڻڻ لاءِ فائل چونڊيو.'],
+  'Naye customer ka total aur advance': ['New customer total and advance', 'نئين گراهڪ جي ڪل رقم ۽ ايڊوانس'],
+  'Total amount': ['Total amount', 'ڪل رقم'],
+  'Advance': ['Advance', 'ايڊوانس'],
+  'Total Rs': ['Total Rs', 'ڪل روپيا'],
+  'Advance Rs': ['Advance Rs', 'ايڊوانس روپيا'],
+  'Hisaab Save Karein': ['Save account', 'حساب محفوظ ڪريو'],
+  'Total sahi likhein; advance total se zyada nahi ho sakta.': ['Enter a valid total; advance cannot exceed the total.', 'صحيح ڪل رقم لکو؛ ايڊوانس ڪل رقم کان وڌيڪ نه ٿي سگهي.'],
+  'Pehle se mila paisa aur advance total se zyada nahi ho sakta.': ['Previously received amount plus advance cannot exceed the total.', 'اڳ ۾ مليل رقم ۽ ايڊوانس ڪل رقم کان وڌيڪ نه ٿا ٿي سگهن.'],
+  'Total sahi likhein; pehle se mila paisa aur advance total se zyada nahi ho sakta.': ['Enter a valid total; previous payments plus advance cannot exceed the total.', 'صحيح ڪل رقم لکو؛ اڳ ۾ مليل رقم ۽ ايڊوانس ڪل رقم کان وڌيڪ نه ٿا ٿي سگهن.'],
+  'Backup file tayyar ho gayi.': ['Backup file is ready.', 'بيڪ اپ فائل تيار آهي.'],
+  'years': ['years', 'سال'],
+  'Andaza, feete se check karein': ['Estimate only, check with a measuring tape', 'هي اندازو آهي، ماپ واري فيتي سان چيڪ ڪريو'],
+  'Sirf khaali fields andaze se bharti hain. Silai se pehle har naap check karein.': ['Only empty fields are filled with estimates. Check every measurement before stitching.', 'رڳو خالي خانا اندازي سان ڀرجن ٿا. سبڻ کان اڳ هر ماپ چيڪ ڪريو.'],
+  'Khud naap likhein': ['Enter measurements manually', 'ماپ پاڻ لکو'],
+  'Change Measurement Guide': ['Change Measurement Guide', 'ماپ جي گائيڊ بدلايو'],
 };
 
-const HI = { 'Edit payment': 'Badlein', 'Send sizes': 'Naap bhejein', 'Change sizes': 'Naap badlein', 'Delete payment': 'Payment mitayein', 'Delete customer': 'Customer mitayein' };
+const HI = { 'Choose measurement type': 'Naap ka type chunein', 'Select adult or child to see suitable sizes.': 'Barray ya bachay ka size dekhne ke liye chunein.', 'Adult': 'Baray', 'Child': 'Bachay', 'For grown-ups': 'Baray logon ke liye', 'For children': 'Bachon ke liye', 'Choose one option to fill empty measurements.': 'Khaali naap bharne ke liye ek option chunein.', 'Select': 'Chunein', 'Adult height / Child age preset': 'Adult height / Bachay ki age', 'Select height / age': 'Height / age chunein', 'Adult height': 'Adult height', 'Child age': 'Bachay ki age', 'Andaza, feete se check karein. Sirf khaali fields bharti hain; chest, wekar, patti aur pancha khud naap kar likhein.': 'Andaza hai, feete se check karein. Sirf khaali fields bharti hain; chest, wekar, patti aur pancha khud naap kar likhein.', 'Language': 'Zaban', '💾 Backup': '💾 Backup', 'Phone par automatic backup save hota rahega. Google Drive ke liye yahan se copy bhejein.': 'Phone par automatic backup rahega. Google Drive ke liye yahan se copy bhejein.', '📤 Google Drive Backup Bhejein': '📤 Google Drive backup bhejein', '📥 Backup File se Restore': '📥 Backup file se restore', '📥 Backup se Restore': '📥 Backup se restore', 'Phone par automatic backup save hota hai. Purani backup file se data wapas lane ke liye file chunein.': 'Phone par automatic backup hai. Purani file se data wapas lane ke liye file chunein.', 'Naye customer ka total aur advance': 'Naye customer ka total aur advance', 'Total amount': 'Total amount', 'Advance': 'Advance', 'Total Rs': 'Total Rs', 'Advance Rs': 'Advance Rs', 'Hisaab Save Karein': 'Hisaab save karein', 'Total sahi likhein; advance total se zyada nahi ho sakta.': 'Total sahi likhein; advance total se zyada nahi ho sakta.', 'Edit payment': 'Badlein', 'Send sizes': 'Naap bhejein', 'Change sizes': 'Naap badlein', 'Delete payment': 'Payment mitayein', 'Delete customer': 'Customer mitayein', 'years': 'saal', 'Change Measurement Guide': 'Naap ki guide badlein' };
 export const tr = (s, vars = {}) => {
   const text = lang === 'hi' || !D[s] ? (lang === 'hi' && HI[s]) || s : D[s][lang === 'en' ? 0 : 1];
   return Object.entries(vars).reduce((out, [k, v]) => out.replace(`{${k}}`, v), text);

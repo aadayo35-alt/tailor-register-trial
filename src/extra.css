@@ -370,3 +370,52 @@ html:not([data-lang='sd']) [dir='rtl'], html:not([data-lang='sd']) label.sd { di
 .dlg-row button { flex: 1; min-height: 48px; border-radius: 10px; font-size: 1rem; font-weight: 700; cursor: pointer; }
 .dlg-yes { border: 0; background: #0B7958; color: #FFFFFF; }
 .dlg-no { border: 1px solid #DCE8E0; background: #F4F8F5; color: #26352E; }
+
+
+/* Compact customer cards and two-column measurement slip */
+.customer-list-actions { display:flex; align-items:center; gap:8px; margin-top:12px; }
+.customer-list-actions .btn:first-child { flex:1; }
+.small-whatsapp { flex:0 0 auto; min-width:76px; padding:8px 10px !important; font-size:.82rem !important; }
+.slip-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 14px; }
+.slip-list > div { padding:9px 10px; background:#f7faf8; border:1px solid #e0e9e3; border-radius:9px; }
+.settings-language > label { display:block; font-weight:700; margin-bottom:8px; }
+.settings-language .lang-row { display:flex; flex-wrap:nowrap; gap:8px; overflow-x:auto; }
+.settings-backup { margin:18px 0 8px; padding-top:14px; border-top:1px solid #e2e8e4; }
+.settings-backup h2 { font-size:1rem; margin:0 0 6px; }
+.settings-backup p { color:#64746c; font-size:.85rem; margin-bottom:10px; }
+.settings-backup .btn { margin:4px 6px 4px 0; }
+.new-hisaab-row { padding:12px 0; border-bottom:1px solid #e5ebe7; }
+.new-hisaab-row .form-grid { margin:8px 0; }
+.new-hisaab-row .btn { width:100%; }
+@media (max-width:480px) {
+  .slip-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .customer-list-actions .btn { min-height:40px; }
+}
+
+/* Measurement guide */
+.step-bar[hidden] { display: none; }
+.guide { padding: 8px 10px 10px; }
+.guide-title { font-size: 1.2rem; font-weight: 800; color: #075B46; margin-bottom: 4px; }
+.guide-intro { font-size: 0.9rem; color: #64746C; margin-bottom: 14px; }
+.guide-back { min-height: 44px; border: 0; background: transparent; color: #0B7958; font: inherit; font-weight: 700; cursor: pointer; }
+.guide-audience { display: flex; flex-direction: column; gap: 12px; }
+.guide-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.guide-audience-btn, .guide-option-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  border: 2px solid #DCE8E0; border-radius: 16px; background: #FFFFFF; color: #075B46;
+  font: inherit; cursor: pointer; box-shadow: 0 3px 10px rgba(7, 91, 70, 0.08);
+}
+.guide-audience-btn { min-height: 130px; padding: 18px 12px; }
+.guide-audience-btn strong { font-size: 1.35rem; }
+.guide-option-btn { min-height: 92px; padding: 12px 8px; font-size: 1.5rem; font-weight: 800; }
+.guide-audience-btn small, .guide-option-btn small { font-size: 0.82rem; font-weight: 600; color: #64746C; }
+.guide-audience-btn:active, .guide-option-btn:active { border-color: #0B7958; background: #E6F5ED; }
+.guide-icon { font-size: 2.1rem; }
+.guide-warning { margin-top: 16px; padding: 10px 12px; border: 1px solid #D49A32; border-radius: 10px; background: #FBF0DA; color: #7A5410; font-size: 0.82rem; line-height: 1.5; }
+.guide-warning strong { display: block; font-size: 0.9rem; }
+.guide-skip { width: 100%; min-height: 48px; margin-top: 12px; border: 1px solid #DCE8E0; border-radius: 10px; background: #F4F8F5; color: #26352E; font: inherit; font-weight: 700; cursor: pointer; }
+.guide-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 12px; padding: 0 8px; font-size: 0.78rem; color: #7A5410; }
+.guide-change { min-height: 36px; padding: 6px 12px; border: 1px solid #0B7958; border-radius: 999px; background: #FFFFFF; color: #0B7958; font: inherit; font-weight: 700; cursor: pointer; }
+.card-naap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px; margin-top: 10px; padding: 10px 12px; background: #F4F8F5; border: 1px solid #DCE8E0; border-radius: 10px; font-size: 0.86rem; color: #26352E; }
+.card-manage { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.card-manage .btn { width: 100%; min-height: 42px; }

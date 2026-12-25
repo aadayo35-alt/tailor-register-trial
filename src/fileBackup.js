@@ -67,3 +67,25 @@ export async function readBackupFile(file) {
   const profile = data && !Array.isArray(data) && typeof data.profile === 'object' ? data.profile : null;
   return { customers: valid, profile };
 }
+
+
+// Private persistent phone snapshot. Directory.Data app ke private storage mein rehta hai;
+// yeh backup share menu kholne wala Drive backup nahi hai.
+export async function saveAutomaticBackup(customers, extras = {}) {
+  if (!Capacitor.isNativePlatform()) return 'skipped';
+  const json = JSON.stringify({
+    app: 'tailor-register',
+    version: 2,
+    savedAt: Date.now(),
+    profile: extras.profile || null,
+    customers: Array.isArray(customers) ? customers : [],
+  });
+  await Filesystem.writeFile({
+    path: 'tailor-register-auto-backup.json',
+    data: json,
+    directory: Directory.Data,
+    encoding: 'utf8',
+    recursive: true,
+  });
+  return 'saved';
+}
