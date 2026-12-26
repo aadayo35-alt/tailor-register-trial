@@ -137,20 +137,33 @@ const BACKUP_META_KEY = 'ustad_paral_fogi_backup_meta_v1';
 
 const MEASURE_PRESETS = {
   adult: [
-    { label: '5′4″', values: { kameezLength: '38', sleeves: '22.5', collar: '15', shalwarLength: '38', chest: '36', wekar: '22', patti: '12', mundo: '17', cuff: '8.5', pancha: '7.5' } },
-    { label: '5′7″', values: { kameezLength: '40', sleeves: '23.5', collar: '15.5', shalwarLength: '39.5', chest: '38', wekar: '23', patti: '13', mundo: '17.5', cuff: '9', pancha: '8' } },
-    { label: '5′10″', values: { kameezLength: '42', sleeves: '24.5', collar: '16', shalwarLength: '41', chest: '40', wekar: '24', patti: '14', mundo: '18', cuff: '9.5', pancha: '8.5' } },
-    { label: '6′1″', values: { kameezLength: '44', sleeves: '25', collar: '16.5', shalwarLength: '43', chest: '42', wekar: '25', patti: '15', mundo: '19', cuff: '10', pancha: '9' } },
+    { label: '5′4″', values: { kameezLength: '38', mundo: '17.5', chest: '36.5', armhole: '9', sleeves: '22.5', collar: '15', wekar: '22', shalwarLength: '38', pancha: '7.5', patti: '12', cuff: '8.5' } },
+    { label: '5′7″', values: { kameezLength: '40', mundo: '18', chest: '38.5', armhole: '9.5', sleeves: '23.5', collar: '15.5', wekar: '23', shalwarLength: '39.5', pancha: '8', patti: '13', cuff: '9' } },
+    { label: '5′10″', values: { kameezLength: '42', mundo: '18.5', chest: '40.5', armhole: '10', sleeves: '24.5', collar: '16', wekar: '24', shalwarLength: '41', pancha: '8.5', patti: '14', cuff: '9.5' } },
+    { label: '6′1″', values: { kameezLength: '44', mundo: '19.5', chest: '42.5', armhole: '10.5', sleeves: '25', collar: '16.5', wekar: '25', shalwarLength: '43', pancha: '9', patti: '15', cuff: '10' } },
   ],
   child: [
-    { label: '4–5', values: { kameezLength: '24', sleeves: '15', collar: '11', shalwarLength: '24', chest: '22', wekar: '14', patti: '8', mundo: '11', cuff: '6', pancha: '5' } },
-    { label: '7–8', values: { kameezLength: '28', sleeves: '18', collar: '12', shalwarLength: '29', chest: '26', wekar: '16', patti: '9', mundo: '12.5', cuff: '6.5', pancha: '5.5' } },
-    { label: '10–11', values: { kameezLength: '32', sleeves: '20', collar: '13', shalwarLength: '33', chest: '29', wekar: '18', patti: '10', mundo: '13.5', cuff: '7', pancha: '6' } },
-    { label: '13–14', values: { kameezLength: '36', sleeves: '22', collar: '14', shalwarLength: '37', chest: '32', wekar: '20', patti: '11', mundo: '14.5', cuff: '8', pancha: '7' } },
+    { label: '4–5', values: { kameezLength: '24', mundo: '12.5', chest: '22.5', armhole: '6', sleeves: '15', collar: '11', wekar: '14', shalwarLength: '24', pancha: '5', patti: '8', cuff: '6' } },
+    { label: '7–8', values: { kameezLength: '28', mundo: '13.5', chest: '26', armhole: '6.5', sleeves: '18', collar: '12', wekar: '16', shalwarLength: '29', pancha: '5.5', patti: '9', cuff: '6.5' } },
+    { label: '10–11', values: { kameezLength: '32', mundo: '14.5', chest: '29', armhole: '7.25', sleeves: '20', collar: '13', wekar: '18', shalwarLength: '33', pancha: '6', patti: '10', cuff: '7' } },
+    { label: '13–14', values: { kameezLength: '36', mundo: '16', chest: '32.5', armhole: '8', sleeves: '22', collar: '14', wekar: '20', shalwarLength: '37', pancha: '7', patti: '11', cuff: '8' } },
   ],
 };
 
+const FITS = [
+  ['Slim', -0.5],
+  ['Regular', 0],
+  ['Loose', 0.5],
+];
+
+const withFit = (values, extra) => ({
+  ...values,
+  chest: String(Number(values.chest) + extra),
+  armhole: String(Number(values.armhole) + extra),
+});
+
 function MeasureGuide({ screen, onScreen, onPick, onSkip }) {
+  const [fit, setFit] = useState(0);
   return (
     <div className="guide">
       {screen !== 'audience' && (
@@ -164,6 +177,17 @@ function MeasureGuide({ screen, onScreen, onPick, onSkip }) {
       <p className="guide-intro">
         {screen === 'audience' ? tr('Select adult or child to see suitable sizes.') : tr('Choose one option to fill empty measurements.')}
       </p>
+
+      {screen !== 'audience' && (
+        <div className="guide-fit">
+          <span>{tr('Fit')}:</span>
+          {FITS.map(([label, extra]) => (
+            <button type="button" key={label} className={`method-chip ${fit === extra ? 'on' : ''}`} onClick={() => setFit(extra)}>
+              {tr(label)}
+            </button>
+          ))}
+        </div>
+      )}
 
       {screen === 'audience' ? (
         <div className="guide-audience">
@@ -181,7 +205,7 @@ function MeasureGuide({ screen, onScreen, onPick, onSkip }) {
       ) : (
         <div className="guide-options">
           {MEASURE_PRESETS[screen].map((p) => (
-            <button type="button" key={p.label} className="guide-option-btn" onClick={() => onPick(p.values)}>
+            <button type="button" key={p.label} className="guide-option-btn" onClick={() => onPick(withFit(p.values, fit))}>
               <bdi dir="ltr">{p.label}</bdi>
               {screen === 'child' && <small>{tr('years')}</small>}
             </button>
@@ -190,7 +214,7 @@ function MeasureGuide({ screen, onScreen, onPick, onSkip }) {
       )}
 
       <div className="guide-warning">
-        <strong>{tr('Andaza, feete se check karein')}</strong>
+        <strong>{tr('Andaza, cutting se pehle feete se check karein')}</strong>
         <span>{tr('Sirf khaali fields andaze se bharti hain. Silai se pehle har naap check karein.')}</span>
       </div>
       <button type="button" className="guide-skip" onClick={onSkip}>
@@ -216,6 +240,7 @@ const emptyForm = {
   patti: '',
   buttonType: '',
   chest: '',
+  armhole: '',
   wekar: '',
   collar: '',
   plate: '',
@@ -378,6 +403,7 @@ export default function App() {
   const [filterStatus, setFilterStatus] = useState('All');
   const [formData, setFormData] = useState(emptyForm);
   const [guide, setGuide] = useState(null);
+  const autoFilled = useRef({});
   const [newHisaab, setNewHisaab] = useState({});
   const [selectedId, setSelectedId] = useState(null);
 
@@ -568,6 +594,7 @@ export default function App() {
       setLockOpen(true);
       return;
     }
+    autoFilled.current = {};
     setFormData(emptyForm);
     setGuide('audience');
     setTab('form');
@@ -601,13 +628,15 @@ export default function App() {
   };
 
   const applyPreset = (values) => {
-    setFormData((prev) => {
-      const next = { ...prev };
-      Object.entries(values).forEach(([key, val]) => {
-        if (!String(next[key] ?? '').trim()) next[key] = val;
-      });
-      return next;
+    const next = { ...formData };
+    Object.entries(values).forEach(([key, val]) => {
+      const current = String(next[key] ?? '').trim();
+      if (!current || current === autoFilled.current[key]) {
+        next[key] = val;
+        autoFilled.current[key] = val;
+      }
     });
+    setFormData(next);
     showGuide(null);
   };
 
@@ -616,6 +645,7 @@ export default function App() {
       setLockOpen(true);
       return;
     }
+    autoFilled.current = {};
     setGuide(null);
     setFormData({
       ...emptyForm,
@@ -741,6 +771,7 @@ export default function App() {
       (c.deliveryDate ? `Delivery: ${c.deliveryDate}\n` : '') +
       `${S.date}: ${fmtDate(c.orderDate || orderISO(c)) || '-'}\n\n` +
       buildDetails(c).map(([label, v]) => `${label}: ${v || '-'}`).join('\n') +
+      (c.armhole ? `\n${tr('Kunda / Bagal')}: ${c.armhole}` : '') +
       (c.notes ? `\n\n${S.notes}: ${c.notes}` : '');
 
     const cleanPhone = (c.phone || '').replace(/[^0-9]/g, '');
@@ -1252,7 +1283,7 @@ export default function App() {
                     type="button"
                     className="btn btn-outline"
                     style={{ width: '100%', marginTop: '10px' }}
-                    onClick={() => setTab('backup')}
+                    onClick={() => setTab('settings')}
                   >
                     {tr('📥 Purane backup se data wapas laayein')}
                   </button>
@@ -1332,7 +1363,7 @@ export default function App() {
               const set = (name, value) => setFormData((prev) => ({ ...prev, [name]: value }));
               const measure = (name) => (
                 <div className="slip-row" key={name}>
-                  <b className="sd">{S[{ kameezLength: 'length', shalwarLength: 'shalwar' }[name] || name]}</b>
+                  <b className="sd">{name === 'armhole' ? tr('Kunda / Bagal') : S[{ kameezLength: 'length', shalwarLength: 'shalwar' }[name] || name]}</b>
                   <input type="text" inputMode="decimal" name={name} value={formData[name] ?? ''} onChange={handleChange} />
                   {(name === 'cuff' ? [['¼', '.25'], ['½', '.5'], ['¾', '.75']] : [['½', '.5']]).map(([label, part]) => (
                     <button type="button" className="frac" key={part} onClick={() => {
@@ -1372,9 +1403,9 @@ export default function App() {
                       const phone = String(formData.phone || '').replace(/\D/g, '');
                       const old = !formData.id && phone.length >= 10 && customers.find((c) => String(c.phone || '').replace(/\D/g, '') === phone);
                       return old ? (
-                        <button type="button" className="btn btn-outline" onClick={() => { setGuide(null); setFormData((p) => {
+                        <button type="button" className="btn btn-outline" onClick={() => { autoFilled.current = {}; setGuide(null); setFormData((p) => {
                           const next = { ...p };
-                          ['kameezLength', 'sleeves', 'patti', 'chest', 'wekar', 'collar', 'buttonType', 'collarType', 'plate', 'mundo', 'mori', 'cuff', 'design', 'kanto', 'damanType', 'shalwarLength', 'pancha', 'shalwarType', 'silai'].forEach((k) => (next[k] = old[k] || ''));
+                          ['kameezLength', 'sleeves', 'patti', 'chest', 'armhole', 'wekar', 'collar', 'buttonType', 'collarType', 'plate', 'mundo', 'mori', 'cuff', 'design', 'kanto', 'damanType', 'shalwarLength', 'pancha', 'shalwarType', 'silai'].forEach((k) => (next[k] = old[k] || ''));
                           next.pocketType = old.formVersion >= 2 ? old.pocketType || '' : '';
                           return next;
                         }); }}>{tr('📋 Purana naap lagayein')}: {old.name}</button>
@@ -1397,14 +1428,14 @@ export default function App() {
                     ) : (
                     <>
                     <div className="guide-bar">
-                      <span>{tr('Andaza, feete se check karein')}</span>
+                      <span>{tr('Andaza, cutting se pehle feete se check karein')}</span>
                       <button type="button" className="guide-change" onClick={() => showGuide('audience')}>
                         {tr('Change Measurement Guide')}
                       </button>
                     </div>
                     {['kameezLength', 'sleeves', 'patti'].map(measure)}
                     {select('buttonType', S.buttonType, S.buttonTypes)}
-                    {['chest', 'wekar', 'collar'].map(measure)}
+                    {['chest', 'armhole', 'wekar', 'collar'].map(measure)}
                     {select('collarType', S.collarStyle, S.collarTypes)}
                     {['plate', 'mundo', 'mori', 'cuff', 'kanto'].map(measure)}
                     {text('design')}
@@ -1420,7 +1451,7 @@ export default function App() {
               );
             })()}
 
-            {!formData.id && <div hidden={step !== 2 || Boolean(guide)}>
+            <div hidden={step !== 2 || Boolean(guide)}>
             <div className="form-group">
               <label className="sd" lang="sd" dir="rtl">{S.notes}</label>
               <textarea
@@ -1435,7 +1466,7 @@ export default function App() {
               />
             </div>
             <QuickTags notes={formData.notes} onChange={(notes) => setFormData((prev) => ({ ...prev, notes }))} />
-            </div>}
+            </div>
 
             <div className="step-bar" hidden={step === 2 && Boolean(guide)}>
               {step > 1 && <button type="button" key="back" className="btn btn-outline" onClick={() => setStep(step - 1)}>{S.back}</button>}
@@ -1478,6 +1509,7 @@ export default function App() {
                 {buildDetails(selectedCustomer).map(([label, value]) => (
                   <div key={label}><strong>{label}:</strong> {value || '-'}</div>
                 ))}
+                {selectedCustomer.armhole && <div><strong>{tr('Kunda / Bagal')}:</strong> {selectedCustomer.armhole}</div>}
               </div>
 
               {selectedCustomer.notes && (
@@ -1692,26 +1724,6 @@ export default function App() {
           </motion.div>
         )}
 
-        {tab === 'backup' && (
-          <motion.div
-            key="backup"
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.22, ease: 'easeOut' }}
-            className="content"
-          >
-            <div className="card">
-              <h2 style={{ fontSize: '1.05rem', marginBottom: '6px' }}>{tr('💾 Backup')}</h2>
-              <p className="muted">{tr('Phone par automatic backup save hota rahega. Google Drive ke liye yahan se copy bhejein.')}</p>
-              <button type="button" className="btn btn-primary" style={{ width: '100%' }} onClick={exportFile}>{tr('📤 Google Drive Backup Bhejein')}</button>
-              <button type="button" className="btn btn-outline" style={{ width: '100%', marginTop: '10px' }} onClick={() => fileInputRef.current?.click()}>{tr('📥 Backup File se Restore')}</button>
-              <input ref={fileInputRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={importFile} />
-              {fileMsg.msg && <div className={`notice ${fileMsg.error ? 'error' : 'ok'}`}>{fileMsg.msg}</div>}
-            </div>
-          </motion.div>
-        )}
-
         {tab === 'settings' && (
           <motion.div
             key="settings"
@@ -1822,14 +1834,6 @@ export default function App() {
           >
             <span className="nav-ico">📒</span>
             <span>{tr('Hisaab')}</span>
-          </button>
-          <button
-            type="button"
-            className={`nav-btn ${tab === 'backup' ? 'active' : ''}`}
-            onClick={() => setTab('backup')}
-          >
-            <span className="nav-ico">☁️</span>
-            <span>{tr('Backup')}</span>
           </button>
         </nav>
       )}
